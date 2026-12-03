@@ -5,7 +5,9 @@ namespace App\Http\Controllers\reports;
 use App\Http\Controllers\Controller;
 use App\Models\Challan;
 use App\Models\Invoice;
+use App\Models\Party;
 use App\Models\PaymentHistory;
+use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
 
 class PaymentReportController extends Controller
@@ -13,6 +15,61 @@ class PaymentReportController extends Controller
     use ResolvesReportPerPage;
 
     public function index(Request $request)
+    {
+        $report = $this->buildReport($request);
+        $allRows = $report['rows'];
+        $summary = $report['summary'];
+
+        $perPage = $this->resolveReportPerPage($request, $allRows->count());
+        $currentPage = max(1, (int) $request->get('page', 1));
+        $pageItems = $allRows->forPage($currentPage, $perPage)->values();
+        $lastPage = max(1, (int) ceil($allRows->count() / $perPage));
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'rows' => $pageItems,
+                'summary' => $summary,
+                'pagination' => [
+                    'current_page' => $currentPage,
+                    'per_page' => $perPage,
+                    'total' => $allRows->count(),
+                    'last_page' => $lastPage,
+                ],
+            ],
+        ]);
+    }
+
+    public function pdf(Request $request)
+    {
+        $report = $this->buildReport($request);
+        $rows = $report['rows'];
+        $summary = $report['summary'];
+
+        $pdf = Pdf::loadView('pdf.payment-report', [
+            'rows' => $rows,
+            'summary' => $summary,
+            'filters' => [
+                'status' => $request->get('status', 'all'),
+                'method' => $request->get('method', 'all'),
+                'party' => $request->get('party_id') ? Party::find($request->get('party_id'))?->party_name : null,
+                'search' => $request->get('search'),
+                'date_from' => $request->get('date_from'),
+                'date_to' => $request->get('date_to'),
+            ],
+            'generatedAt' => now()->format('d/m/Y h:i A'),
+        ])->setPaper('a4', 'landscape');
+
+        $filename = 'payment-report-'.now()->format('Y-m-d').'.pdf';
+
+        if ($request->boolean('download')) {
+            return $pdf->download($filename);
+        }
+
+        return $pdf->stream($filename);
+    }
+
+    private function buildReport(Request $request): array
     {
         $partyId = $request->get('party_id');
         $method = $request->get('method');
@@ -124,24 +181,7 @@ class PaymentReportController extends Controller
         $summary = $this->buildSummary($paymentRows, $unpaidRows, $chalanTotal, $paidTotal, $chalanPending, $chalanDispatched, $chalanDelivered, $chalanCancelled);
         $summary['party_unpaid'] = $this->buildPartyUnpaid($unpaidRows);
 
-        $perPage = $this->resolveReportPerPage($request, $allRows->count());
-        $currentPage = max(1, (int) $request->get('page', 1));
-        $pageItems = $allRows->forPage($currentPage, $perPage)->values();
-        $lastPage = max(1, (int) ceil($allRows->count() / $perPage));
-
-        return response()->json([
-            'success' => true,
-            'data' => [
-                'rows' => $pageItems,
-                'summary' => $summary,
-                'pagination' => [
-                    'current_page' => $currentPage,
-                    'per_page' => $perPage,
-                    'total' => $allRows->count(),
-                    'last_page' => $lastPage,
-                ],
-            ],
-        ]);
+        return ['rows' => $allRows, 'summary' => $summary];
     }
 
     private function mapPaymentRow(PaymentHistory $payment): array

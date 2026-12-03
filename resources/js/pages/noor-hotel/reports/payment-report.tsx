@@ -576,6 +576,25 @@ params.set('date_to', dateTo);
                         <FileDown className="mr-1.5 size-4" />
                         Export Excel
                     </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={!summary || pagination.total === 0}
+                        onClick={() => {
+                            const params = new URLSearchParams();
+                            if (filter !== 'all') params.set('status', filter);
+                            if (method !== 'all') params.set('method', method);
+                            if (partyFilter) params.set('party_id', partyFilter);
+                            if (search.trim()) params.set('search', search.trim());
+                            if (dateFrom) params.set('date_from', dateFrom);
+                            if (dateTo) params.set('date_to', dateTo);
+                            params.set('download', '1');
+                            window.open(`/api/reports/payment/pdf?${params.toString()}`, '_blank');
+                        }}
+                    >
+                        <FileDown className="mr-1.5 size-4" />
+                        PDF
+                    </Button>
                     <Button variant="outline" size="sm" onClick={printReport} disabled={!summary || pagination.total === 0}>
                         <Printer className="mr-1.5 size-4" />
                         Print Report
