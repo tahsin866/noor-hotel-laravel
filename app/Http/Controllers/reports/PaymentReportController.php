@@ -7,7 +7,6 @@ use App\Models\Challan;
 use App\Models\Invoice;
 use App\Models\PaymentHistory;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class PaymentReportController extends Controller
 {
@@ -123,6 +122,7 @@ class PaymentReportController extends Controller
             ->sum('amount'), 2);
 
         $summary = $this->buildSummary($paymentRows, $unpaidRows, $chalanTotal, $paidTotal, $chalanPending, $chalanDispatched, $chalanDelivered, $chalanCancelled);
+        $summary['party_unpaid'] = $this->buildPartyUnpaid($unpaidRows);
 
         $perPage = $this->resolveReportPerPage($request, $allRows->count());
         $currentPage = max(1, (int) $request->get('page', 1));
@@ -231,5 +231,24 @@ class PaymentReportController extends Controller
             'due_count' => $payments->where('payment_status', 'due')->count(),
             'due_amount' => round($payments->where('payment_status', 'due')->sum('amount'), 2),
         ];
+    }
+
+    private function buildPartyUnpaid($unpaidRows): array
+    {
+        return $unpaidRows
+            ->groupBy(fn ($row) => $row['party_id'] ?? 0)
+            ->map(function ($rows) {
+                $first = $rows->first();
+
+                return [
+                    'party_id' => $first['party_id'] ?? null,
+                    'party_name' => $first['party_name'] ?? '-',
+                    'unpaid_count' => $rows->count(),
+                    'unpaid_amount' => round((float) $rows->sum('amount'), 2),
+                ];
+            })
+            ->sortByDesc('unpaid_amount')
+            ->values()
+            ->all();
     }
 }
