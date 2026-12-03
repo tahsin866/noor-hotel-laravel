@@ -579,11 +579,9 @@ params.set('date_to', dateTo);
                     <Button
                         variant="outline"
                         size="sm"
-                        disabled={!summary || pagination.total === 0}
+                        disabled={!summary || (summary.unpaid_count ?? 0) === 0}
                         onClick={() => {
                             const params = new URLSearchParams();
-                            if (filter !== 'all') params.set('status', filter);
-                            if (method !== 'all') params.set('method', method);
                             if (partyFilter) params.set('party_id', partyFilter);
                             if (search.trim()) params.set('search', search.trim());
                             if (dateFrom) params.set('date_from', dateFrom);
@@ -593,7 +591,7 @@ params.set('date_to', dateTo);
                         }}
                     >
                         <FileDown className="mr-1.5 size-4" />
-                        PDF
+                        Unpaid PDF
                     </Button>
                     <Button variant="outline" size="sm" onClick={printReport} disabled={!summary || pagination.total === 0}>
                         <Printer className="mr-1.5 size-4" />

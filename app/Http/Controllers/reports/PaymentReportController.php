@@ -42,25 +42,46 @@ class PaymentReportController extends Controller
 
     public function pdf(Request $request)
     {
-        $report = $this->buildReport($request);
+        $pdfRequest = clone $request;
+        $pdfRequest->replace(array_merge($request->query(), [
+            'status' => 'unpaid',
+            'method' => 'all',
+        ]));
+
+        $report = $this->buildReport($pdfRequest);
         $rows = $report['rows'];
         $summary = $report['summary'];
 
+        $partyGroups = $rows
+            ->groupBy(fn ($row) => $row['party_id'] ?? 0)
+            ->map(function ($items) {
+                $first = $items->first();
+
+                return [
+                    'party_id' => $first['party_id'] ?? null,
+                    'party_name' => $first['party_name'] ?? '-',
+                    'invoice_count' => $items->count(),
+                    'total_amount' => round((float) $items->sum('amount'), 2),
+                    'invoices' => $items->values()->all(),
+                ];
+            })
+            ->sortByDesc('total_amount')
+            ->values()
+            ->all();
+
         $pdf = Pdf::loadView('pdf.payment-report', [
-            'rows' => $rows,
+            'partyGroups' => $partyGroups,
             'summary' => $summary,
             'filters' => [
-                'status' => $request->get('status', 'all'),
-                'method' => $request->get('method', 'all'),
-                'party' => $request->get('party_id') ? Party::find($request->get('party_id'))?->party_name : null,
-                'search' => $request->get('search'),
-                'date_from' => $request->get('date_from'),
-                'date_to' => $request->get('date_to'),
+                'party' => $pdfRequest->get('party_id') ? Party::find($pdfRequest->get('party_id'))?->party_name : null,
+                'search' => $pdfRequest->get('search'),
+                'date_from' => $pdfRequest->get('date_from'),
+                'date_to' => $pdfRequest->get('date_to'),
             ],
             'generatedAt' => now()->format('d/m/Y h:i A'),
         ])->setPaper('a4', 'landscape');
 
-        $filename = 'payment-report-'.now()->format('Y-m-d').'.pdf';
+        $filename = 'party-wise-unpaid-report-'.now()->format('Y-m-d').'.pdf';
 
         if ($request->boolean('download')) {
             return $pdf->download($filename);
