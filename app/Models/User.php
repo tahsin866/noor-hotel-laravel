@@ -6,6 +6,7 @@ namespace App\Models;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -29,7 +30,6 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read Collection<int, Role> $roles
- * @property-read Collection<int, Permission> $permissions
  */
 #[Fillable(['name', 'email', 'password'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
@@ -37,6 +37,9 @@ class User extends Authenticatable implements PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    /** @var list<string>|null */
+    private ?array $permissionNames = null;
 
     /**
      * Get the attributes that should be cast.
@@ -53,16 +56,60 @@ class User extends Authenticatable implements PasskeyUser
     }
 
     /**
-     * @return BelongsToMany
+     * @return BelongsToMany<Role, $this>
      */
-    public function roles()
+    public function roles(): BelongsToMany
     {
         return $this->belongsToMany(Role::class, 'role_user');
     }
 
-    /** @return \Illuminate\Support\Collection<int, Permission> */
-    public function allPermissions()
+    public function isSuperAdmin(): bool
     {
-        return $this->roles->flatMap(fn (Role $role) => $role->permissions);
+        return $this->roles->contains('name', Role::SUPER_ADMIN);
+    }
+
+    /**
+     * Names of every permission granted through the user's roles.
+     *
+     * @return list<string>
+     */
+    public function permissionNames(): array
+    {
+        return $this->permissionNames ??= array_values(Permission::query()
+            ->when(
+                ! $this->isSuperAdmin(),
+                fn (Builder $query) => $query->whereHas('roles', fn (Builder $roles) => $roles->whereKey($this->roles->modelKeys())),
+            )
+            ->pluck('name')
+            ->all());
+    }
+
+    public function hasAnyPermission(string ...$permissions): bool
+    {
+        return $this->isSuperAdmin() || array_intersect($permissions, $this->permissionNames()) !== [];
+    }
+
+    /**
+     * Whether the user holds every given permission, and so may hand them out.
+     *
+     * @param  array<array-key, string>  $permissions
+     */
+    public function hasAllPermissions(array $permissions): bool
+    {
+        return $this->isSuperAdmin() || array_diff($permissions, $this->permissionNames()) === [];
+    }
+
+    /**
+     * Nobody may assign or change a role that is more powerful than themselves.
+     */
+    public function canManageRole(Role $role): bool
+    {
+        return $this->isSuperAdmin()
+            || (! $role->isSuperAdmin() && $this->hasAllPermissions($role->permissions->pluck('name')->all()));
+    }
+
+    public function canManageUser(User $user): bool
+    {
+        return $user->roles->every(fn (Role $role): bool => $this->canManageRole($role));
     }
 }

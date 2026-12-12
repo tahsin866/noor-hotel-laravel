@@ -21,6 +21,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { usePermissions } from '@/hooks/use-permissions';
 import { formatAmount, formatDate } from '@/lib/format';
 
 export type ChallanRowHandlers = {
@@ -189,6 +190,22 @@ function SelectToggle({
     );
 }
 
+/** Moves offered from each status, besides cancelling. */
+const statusTransitions: Record<
+    string,
+    { status: ChallanStatus; label: string; icon: typeof Send }[] | undefined
+> = {
+    pending: [{ status: 'dispatched', label: 'Dispatch', icon: Send }],
+    dispatched: [
+        { status: 'delivered', label: 'Mark Delivered', icon: Send },
+        { status: 'pending', label: 'Return to Pending', icon: Undo2 },
+    ],
+    delivered: [
+        { status: 'dispatched', label: 'Return to Dispatched', icon: Undo2 },
+        { status: 'pending', label: 'Return to Pending', icon: Undo2 },
+    ],
+};
+
 /**
  * Per-row menu. The status transitions offered depend on the current status.
  */
@@ -200,15 +217,14 @@ function ChallanRowActions({
     onDelete,
     onStatusChange,
 }: ChallanRowHandlers & { challan: Challan }) {
+    const { can } = usePermissions();
     const changeTo = (status: ChallanStatus) => () =>
         onStatusChange(challan, status);
 
-    const cancelItem = (
-        <DropdownMenuItem variant="destructive" onClick={changeTo('cancelled')}>
-            <Trash2 className="size-3.5" />
-            Cancel
-        </DropdownMenuItem>
-    );
+    const transitions = statusTransitions[challan.status] ?? [];
+    const canEdit = challan.status === 'pending' && can('update_challans');
+    const canCancel = challan.status !== 'cancelled' && can('cancel_challans');
+    const canDispatch = transitions.length > 0 && can('dispatch_challans');
 
     return (
         <DropdownMenu>
@@ -226,64 +242,54 @@ function ChallanRowActions({
                     <Eye className="size-3.5" />
                     View Details
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => onPrint(challan)}>
-                    <Printer className="size-3.5" />
-                    Print Challan
-                </DropdownMenuItem>
-
-                {challan.status === 'pending' && (
-                    <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={changeTo('dispatched')}>
-                            <Send className="size-3.5" />
-                            Dispatch
-                        </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => onEdit(challan)}>
-                            <Pencil className="size-3.5" />
-                            Edit
-                        </DropdownMenuItem>
-                        {cancelItem}
-                    </>
+                {can('print_challans') && (
+                    <DropdownMenuItem onClick={() => onPrint(challan)}>
+                        <Printer className="size-3.5" />
+                        Print Challan
+                    </DropdownMenuItem>
                 )}
 
-                {challan.status === 'dispatched' && (
-                    <>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={changeTo('delivered')}>
-                            <Send className="size-3.5" />
-                            Mark Delivered
+                {(canDispatch || canEdit || canCancel) && (
+                    <DropdownMenuSeparator />
+                )}
+                {canDispatch &&
+                    transitions.map(({ status, label, icon: Icon }) => (
+                        <DropdownMenuItem
+                            key={status}
+                            onClick={changeTo(status)}
+                        >
+                            <Icon className="size-3.5" />
+                            {label}
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={changeTo('pending')}>
-                            <Undo2 className="size-3.5" />
-                            Return to Pending
-                        </DropdownMenuItem>
-                        {cancelItem}
-                    </>
+                    ))}
+                {canEdit && (
+                    <DropdownMenuItem onClick={() => onEdit(challan)}>
+                        <Pencil className="size-3.5" />
+                        Edit
+                    </DropdownMenuItem>
+                )}
+                {canCancel && (
+                    <DropdownMenuItem
+                        variant="destructive"
+                        onClick={changeTo('cancelled')}
+                    >
+                        <Trash2 className="size-3.5" />
+                        Cancel
+                    </DropdownMenuItem>
                 )}
 
-                {challan.status === 'delivered' && (
+                {can('delete_challans') && (
                     <>
                         <DropdownMenuSeparator />
-                        <DropdownMenuItem onClick={changeTo('dispatched')}>
-                            <Undo2 className="size-3.5" />
-                            Return to Dispatched
+                        <DropdownMenuItem
+                            variant="destructive"
+                            onClick={() => onDelete(challan)}
+                        >
+                            <Trash2 className="size-3.5" />
+                            Delete
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={changeTo('pending')}>
-                            <Undo2 className="size-3.5" />
-                            Return to Pending
-                        </DropdownMenuItem>
-                        {cancelItem}
                     </>
                 )}
-
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() => onDelete(challan)}
-                >
-                    <Trash2 className="size-3.5" />
-                    Delete
-                </DropdownMenuItem>
             </DropdownMenuContent>
         </DropdownMenu>
     );

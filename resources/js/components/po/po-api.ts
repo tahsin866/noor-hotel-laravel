@@ -1,4 +1,5 @@
 import type { Product } from '@/components/po/types';
+import { csrfHeaders } from '@/lib/api';
 
 const headers = { 'X-Requested-With': 'XMLHttpRequest' };
 
@@ -68,7 +69,7 @@ export async function saveProduct(
 ): Promise<ProductApiResult> {
     const response = await fetch(id ? `/api/products/${id}` : '/api/products', {
         method: id ? 'PUT' : 'POST',
-        headers,
+        headers: { ...headers, ...csrfHeaders() },
         body: formData,
     });
     const body = (await response.json().catch(() => ({}))) as ProductApiBody;

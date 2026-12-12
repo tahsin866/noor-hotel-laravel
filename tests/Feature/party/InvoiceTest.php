@@ -5,10 +5,8 @@ use App\Models\ChallanItem;
 use App\Models\Invoice;
 use App\Models\Party;
 use App\Models\PaymentHistory;
-use App\Models\Permission;
 use App\Models\Product;
 use App\Models\ProductMeal;
-use App\Models\Role;
 use App\Models\User;
 
 function createInvoiceChallan(Party $party, int $quantity = 10, float $unitPrice = 100, float $vatRate = 10): Challan
@@ -335,13 +333,7 @@ test('invoice items keep duplicate meals separate when product_meal_id differs',
 
 function actingAsInvoicePageUser($test): void
 {
-    $permission = Permission::firstOrCreate(['name' => 'manage_invoices']);
-    $role = Role::firstOrCreate(['name' => 'test_invoice_creator']);
-    $role->permissions()->syncWithoutDetaching([$permission->id]);
-    $user = User::factory()->create();
-    $user->roles()->syncWithoutDetaching([$role->id]);
-
-    $test->actingAs($user);
+    $test->actingAs(User::factory()->withPermissions('view_invoices', 'create_invoices', 'view_challans', 'create_challans', 'dispatch_challans')->create());
 }
 
 test('invoices page exposes only pending and delivered not-yet-invoiced challans', function () {

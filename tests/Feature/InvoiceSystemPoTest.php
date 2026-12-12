@@ -73,7 +73,7 @@ test('invoice list can be searched by system PO number', function () {
 });
 
 test('opening the PO page from a system PO link focuses that PO', function () {
-    $permission = Permission::firstOrCreate(['name' => 'manage_products']);
+    $permission = Permission::firstOrCreate(['name' => 'view_products']);
     $role = Role::firstOrCreate(['name' => 'test_po_viewer']);
     $role->permissions()->syncWithoutDetaching([$permission->id]);
     $user = User::factory()->create();
@@ -127,7 +127,7 @@ test('PO list and PO responses show the invoices raised from that PO', function 
 });
 
 test('opening the invoices page from a PO invoice link focuses that invoice', function () {
-    $permission = Permission::firstOrCreate(['name' => 'manage_invoices']);
+    $permission = Permission::firstOrCreate(['name' => 'view_invoices']);
     $role = Role::firstOrCreate(['name' => 'test_invoice_viewer']);
     $role->permissions()->syncWithoutDetaching([$permission->id]);
     $user = User::factory()->create();

@@ -13,6 +13,19 @@ export type ApiResult<T = unknown> = {
 };
 
 /**
+ * CSRF header for state-changing requests sent with fetch. Needed wherever the
+ * browser omits Sec-Fetch-Site, such as on plain HTTP hosts.
+ */
+export function csrfHeaders(): Record<string, string> {
+    const token = document.cookie
+        .split('; ')
+        .find((cookie) => cookie.startsWith('XSRF-TOKEN='))
+        ?.slice('XSRF-TOKEN='.length);
+
+    return token ? { 'X-XSRF-TOKEN': decodeURIComponent(token) } : {};
+}
+
+/**
  * Send a JSON request to the app's API with the headers every page uses.
  * Network failures still throw, so callers keep their own catch block.
  */
@@ -22,6 +35,7 @@ export async function apiRequest<T = unknown>(
 ): Promise<ApiResult<T>> {
     const headers: Record<string, string> = {
         'X-Requested-With': 'XMLHttpRequest',
+        ...csrfHeaders(),
     };
 
     if (options.body !== undefined) {

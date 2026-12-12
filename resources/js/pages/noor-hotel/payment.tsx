@@ -29,6 +29,8 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { usePermissions } from '@/hooks/use-permissions';
+import { csrfHeaders } from '@/lib/api';
 import { invoices as invoicesPage } from '@/routes';
 
 type Party = { id: number; party_name: string };
@@ -342,6 +344,7 @@ function reducePct(amount: number | undefined, total: number | undefined) {
 }
 
 export default function Payments({ parties }: { parties: Party[] }) {
+    const { can } = usePermissions();
     const [view, setView] = useState<'invoices' | 'payments'>('invoices');
     const [invoices, setInvoices] = useState<Invoice[]>([]);
     const [total, setTotal] = useState(0);
@@ -548,7 +551,10 @@ export default function Payments({ parties }: { parties: Party[] }) {
 
             const res = await fetch(`/api/invoices/${paying.id}/status`, {
                 method: 'PATCH',
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    ...csrfHeaders(),
+                },
                 body: formData,
             });
             const data = await res.json();
@@ -604,6 +610,7 @@ export default function Payments({ parties }: { parties: Party[] }) {
                         method: 'DELETE',
                         headers: {
                             'X-Requested-With': 'XMLHttpRequest',
+                            ...csrfHeaders(),
                         },
                     }),
                 ),
@@ -838,7 +845,10 @@ export default function Payments({ parties }: { parties: Party[] }) {
 
             const res = await fetch('/api/payments/bulk', {
                 method: 'POST',
-                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    ...csrfHeaders(),
+                },
                 body: formData,
             });
             const data = await res.json();
@@ -1027,11 +1037,17 @@ export default function Payments({ parties }: { parties: Party[] }) {
                         />
                     </div>
                     <div className="flex items-center gap-2">
-                        <Button variant="default" size="sm" onClick={openBulk}>
-                            <Plus className="mr-1.5 size-4" />
-                            Create Payment
-                        </Button>
-                        {selected.length > 0 && (
+                        {can('create_payments') && (
+                            <Button
+                                variant="default"
+                                size="sm"
+                                onClick={openBulk}
+                            >
+                                <Plus className="mr-1.5 size-4" />
+                                Create Payment
+                            </Button>
+                        )}
+                        {selected.length > 0 && can('delete_invoices') && (
                             <Button
                                 variant="destructive"
                                 size="sm"
@@ -1364,20 +1380,30 @@ export default function Payments({ parties }: { parties: Party[] }) {
                                                         />
                                                     </td>
                                                     <td className="px-4 py-3 font-mono text-xs font-semibold">
-                                                        <Link
-                                                            href={
-                                                                invoicesPage({
-                                                                    query: {
-                                                                        invoice:
-                                                                            inv.id,
-                                                                    },
-                                                                }).url
-                                                            }
-                                                            className="text-primary underline-offset-2 hover:underline"
-                                                            title={`Open ${inv.invoice_number}`}
-                                                        >
-                                                            {inv.invoice_number}
-                                                        </Link>
+                                                        {can(
+                                                            'view_invoices',
+                                                        ) ? (
+                                                            <Link
+                                                                href={
+                                                                    invoicesPage(
+                                                                        {
+                                                                            query: {
+                                                                                invoice:
+                                                                                    inv.id,
+                                                                            },
+                                                                        },
+                                                                    ).url
+                                                                }
+                                                                className="text-primary underline-offset-2 hover:underline"
+                                                                title={`Open ${inv.invoice_number}`}
+                                                            >
+                                                                {
+                                                                    inv.invoice_number
+                                                                }
+                                                            </Link>
+                                                        ) : (
+                                                            inv.invoice_number
+                                                        )}
                                                     </td>
                                                     <td className="px-4 py-3 text-xs font-medium">
                                                         {inv.party_name || '—'}
@@ -1459,21 +1485,24 @@ export default function Payments({ parties }: { parties: Party[] }) {
                                                     <td className="px-4 py-3 text-center">
                                                         <div className="flex items-center justify-center gap-1">
                                                             {inv.status !==
-                                                                'paid' && (
-                                                                <Button
-                                                                    variant="ghost"
-                                                                    size="sm"
-                                                                    className="h-7 text-xs text-green-600 hover:text-green-700"
-                                                                    onClick={() =>
-                                                                        openPayDialog(
-                                                                            inv,
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <CreditCard className="mr-1 size-3" />
-                                                                    Pay
-                                                                </Button>
-                                                            )}
+                                                                'paid' &&
+                                                                can(
+                                                                    'create_payments',
+                                                                ) && (
+                                                                    <Button
+                                                                        variant="ghost"
+                                                                        size="sm"
+                                                                        className="h-7 text-xs text-green-600 hover:text-green-700"
+                                                                        onClick={() =>
+                                                                            openPayDialog(
+                                                                                inv,
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        <CreditCard className="mr-1 size-3" />
+                                                                        Pay
+                                                                    </Button>
+                                                                )}
                                                             <Button
                                                                 variant="ghost"
                                                                 size="sm"
@@ -1500,19 +1529,25 @@ export default function Payments({ parties }: { parties: Party[] }) {
                                                                 <Share2 className="mr-1 size-3" />
                                                                 Share
                                                             </Button>
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="sm"
-                                                                className="h-7 text-xs text-red-600 hover:text-red-700"
-                                                                onClick={() =>
-                                                                    openDelete([
-                                                                        inv.id,
-                                                                    ])
-                                                                }
-                                                            >
-                                                                <Trash2 className="mr-1 size-3" />
-                                                                Delete
-                                                            </Button>
+                                                            {can(
+                                                                'delete_invoices',
+                                                            ) && (
+                                                                <Button
+                                                                    variant="ghost"
+                                                                    size="sm"
+                                                                    className="h-7 text-xs text-red-600 hover:text-red-700"
+                                                                    onClick={() =>
+                                                                        openDelete(
+                                                                            [
+                                                                                inv.id,
+                                                                            ],
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <Trash2 className="mr-1 size-3" />
+                                                                    Delete
+                                                                </Button>
+                                                            )}
                                                         </div>
                                                     </td>
                                                 </tr>

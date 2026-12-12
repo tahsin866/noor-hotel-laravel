@@ -201,6 +201,8 @@ class ChallanController extends Controller
         $previousStatus = $challan->status;
         $newStatus = $request->status;
 
+        $this->authorizeStatusChange($request, $previousStatus, $newStatus);
+
         if ($newStatus === 'cancelled' && $challan->invoices()->exists()) {
             $invoices = $challan->invoices()->get();
 
@@ -250,6 +252,22 @@ class ChallanController extends Controller
         $this->syncLinkedInvoices($challan);
 
         return response()->json(['success' => true, 'message' => 'Challan status updated']);
+    }
+
+    /**
+     * Moving into or out of "cancelled" is guarded separately from dispatching.
+     */
+    private function authorizeStatusChange(Request $request, string $previousStatus, string $newStatus): void
+    {
+        $permission = in_array('cancelled', [$previousStatus, $newStatus], true)
+            ? 'cancel_challans'
+            : 'dispatch_challans';
+
+        abort_unless(
+            $request->user()->hasAnyPermission($permission),
+            403,
+            'You do not have permission to perform this action.',
+        );
     }
 
     public function print(Request $request, $id)

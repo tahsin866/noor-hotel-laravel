@@ -32,7 +32,7 @@ function createInvoicePrintChallan(Party $party): Challan
 
 function actingAsInvoiceUser($test): void
 {
-    $test->actingAs(User::factory()->create());
+    $test->actingAs(User::factory()->superAdmin()->create());
 }
 
 test('creating an invoice persists show_print_date false', function () {

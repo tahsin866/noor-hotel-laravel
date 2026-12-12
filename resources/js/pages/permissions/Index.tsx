@@ -1,6 +1,15 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
+import { Lock, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
+import type { FormEvent } from 'react';
+import { toast } from 'sonner';
+import type {
+    PermissionGroup,
+    PermissionOption,
+} from '@/components/access/types';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
+import ConfirmDeleteDialog from '@/components/shared/confirm-delete-dialog';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -9,96 +18,61 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle,
-    DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { toast } from 'sonner';
-import { Plus, Trash2, Lock } from 'lucide-react';
-import { useState } from 'react';
+import { usePermissions } from '@/hooks/use-permissions';
+import { destroy, store, update } from '@/routes/admin/permissions';
 
-type Permission = {
-    id: number;
-    name: string;
-    guard: string;
-};
+export default function PermissionsIndex({
+    permissionGroups,
+}: {
+    permissionGroups: PermissionGroup[];
+}) {
+    const { can } = usePermissions();
+    const form = useForm({ name: '' });
 
-export default function PermissionsIndex({ permissions }: { permissions: Permission[] }) {
-    const [addOpen, setAddOpen] = useState(false);
-    const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
-    const [selectedPerm, setSelectedPerm] = useState<Permission | null>(null);
-    const [processing, setProcessing] = useState(false);
-    const [errors, setErrors] = useState<Record<string, string>>({});
+    const [formOpen, setFormOpen] = useState(false);
+    const [editing, setEditing] = useState<PermissionOption | null>(null);
+    const [deleting, setDeleting] = useState<PermissionOption | null>(null);
+    const [isDeleting, setIsDeleting] = useState(false);
 
-    const openDelete = (permission: Permission) => {
-        setSelectedPerm(permission);
-        setDeleteConfirmOpen(true);
+    const openForm = (permission: PermissionOption | null) => {
+        form.clearErrors();
+        form.setData('name', permission?.name ?? '');
+        setEditing(permission);
+        setFormOpen(true);
     };
 
-    const handleCreate = async (e: React.FormEvent<HTMLFormElement>) => {
+    const handleSubmit = (e: FormEvent) => {
         e.preventDefault();
-        const form = e.currentTarget;
-        const formData = new FormData(form);
-        setProcessing(true);
-        setErrors({});
 
-        try {
-            const response = await fetch('/admin/permissions', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'X-Requested-With': 'XMLHttpRequest',
-                },
-                body: JSON.stringify({ name: formData.get('name') }),
-            });
-
-            const data = await response.json();
-
-            if (response.ok) {
-                toast.success('Permission created successfully');
-                setAddOpen(false);
-                form.reset();
-                router.reload();
-            } else if (response.status === 422) {
-                setErrors(data.errors || {});
-                toast.error('Please check the form for errors');
-            } else {
-                toast.error(data.message || 'Something went wrong.');
-            }
-        } catch {
-            toast.error('Something went wrong.');
-        } finally {
-            setProcessing(false);
-        }
+        form.submit(editing ? update(editing.id) : store(), {
+            preserveScroll: true,
+            onSuccess: () => {
+                toast.success(
+                    editing ? 'Permission updated' : 'Permission created',
+                );
+                setFormOpen(false);
+            },
+        });
     };
 
-    const handleDelete = async () => {
-        if (!selectedPerm) return;
-        setProcessing(true);
-
-        try {
-            const response = await fetch(`/admin/permissions/${selectedPerm.id}`, {
-                method: 'DELETE',
-                headers: {
-                    'X-Requested-With': 'XMLHttpRequest',
-                },
-            });
-
-            const data = await response.json();
-
-            if (response.ok) {
-                toast.success('Permission deleted successfully');
-                setDeleteConfirmOpen(false);
-                setSelectedPerm(null);
-                router.reload();
-            } else {
-                toast.error(data.message || 'Something went wrong.');
-            }
-        } catch {
-            toast.error('Something went wrong.');
-        } finally {
-            setProcessing(false);
+    const handleDelete = () => {
+        if (!deleting) {
+            return;
         }
+
+        router.delete(destroy(deleting.id), {
+            preserveScroll: true,
+            onStart: () => setIsDeleting(true),
+            onSuccess: () => toast.success('Permission deleted'),
+            onError: () => toast.error('Failed to delete permission'),
+            onFinish: () => {
+                setIsDeleting(false);
+                setDeleting(null);
+            },
+        });
     };
 
     return (
@@ -110,79 +84,165 @@ export default function PermissionsIndex({ permissions }: { permissions: Permiss
                         <div className="flex size-10 items-center justify-center rounded-lg border border-border bg-muted/50">
                             <Lock className="size-5 text-foreground/80" />
                         </div>
-                        <Heading variant="small" title="Permissions" description="Manage available permissions" />
+                        <Heading
+                            variant="small"
+                            title="Permissions"
+                            description="System permissions are fixed. Assign them on the Roles page."
+                        />
                     </div>
-                    <Dialog open={addOpen} onOpenChange={setAddOpen}>
-                        <DialogTrigger asChild>
-                            <Button>
-                                <Plus className="mr-1.5 size-4" />
-                                New Permission
-                            </Button>
-                        </DialogTrigger>
-                        <DialogContent>
-                            <DialogHeader>
-                                <DialogTitle>Create Permission</DialogTitle>
-                                <DialogDescription>Define a new permission that can be assigned to roles.</DialogDescription>
-                            </DialogHeader>
-                            <form onSubmit={handleCreate}>
-                                <div className="grid gap-4 py-4">
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="name">Permission Name</Label>
-                                        <Input id="name" name="name" placeholder="e.g. manage_invoices" disabled={processing} />
-                                        <InputError message={errors.name} />
-                                    </div>
-                                </div>
-                                <DialogFooter>
-                                    <Button type="button" variant="outline" onClick={() => setAddOpen(false)} disabled={processing}>
-                                        Cancel
-                                    </Button>
-                                    <Button type="submit" disabled={processing}>
-                                        {processing ? 'Saving...' : 'Create Permission'}
-                                    </Button>
-                                </DialogFooter>
-                            </form>
-                        </DialogContent>
-                    </Dialog>
+                    {can('create_permissions') && (
+                        <Button onClick={() => openForm(null)}>
+                            <Plus className="mr-1.5 size-4" />
+                            New Permission
+                        </Button>
+                    )}
                 </div>
 
-                <div className="grid gap-3">
-                    {permissions.length === 0 ? (
-                        <div className="rounded-xl border border-dashed border-sidebar-border/70 p-12 text-center">
-                            <Lock className="mx-auto size-8 text-muted-foreground opacity-40" />
-                            <p className="mt-2 text-sm font-medium text-muted-foreground">No permissions yet</p>
-                            <p className="text-xs text-muted-foreground">Create permissions to assign them to roles.</p>
-                        </div>
-                    ) : (
-                        permissions.map((perm) => (
-                            <div key={perm.id} className="flex items-center justify-between rounded-xl border border-sidebar-border/70 px-4 py-3">
-                                <span className="font-mono text-sm">{perm.name.replace(/_/g, ' ')}</span>
-                                <Button variant="ghost" size="icon" className="size-8" onClick={() => openDelete(perm)}>
-                                    <Trash2 className="size-4 text-red-500" />
-                                </Button>
-                            </div>
-                        ))
-                    )}
+                {permissionGroups.length === 0 && (
+                    <div className="rounded-xl border border-dashed border-sidebar-border/70 p-12 text-center">
+                        <Lock className="mx-auto size-8 text-muted-foreground opacity-40" />
+                        <p className="mt-2 text-sm font-medium text-muted-foreground">
+                            No permissions yet
+                        </p>
+                    </div>
+                )}
+
+                <div className="grid items-start gap-4 md:grid-cols-2 xl:grid-cols-3">
+                    {permissionGroups.map((group) => (
+                        <section
+                            key={group.key}
+                            className="overflow-hidden rounded-xl border border-sidebar-border/70"
+                        >
+                            <h3 className="border-b border-border bg-muted/40 px-4 py-2.5 text-sm font-semibold">
+                                {group.label}
+                            </h3>
+                            <ul className="divide-y divide-border">
+                                {group.permissions.map((permission) => (
+                                    <PermissionRow
+                                        key={permission.id}
+                                        permission={permission}
+                                        onEdit={() => openForm(permission)}
+                                        onDelete={() => setDeleting(permission)}
+                                    />
+                                ))}
+                            </ul>
+                        </section>
+                    ))}
                 </div>
             </div>
 
-            <Dialog open={deleteConfirmOpen} onOpenChange={setDeleteConfirmOpen}>
+            <Dialog open={formOpen} onOpenChange={setFormOpen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle>Delete Permission</DialogTitle>
+                        <DialogTitle>
+                            {editing ? 'Edit Permission' : 'Create Permission'}
+                        </DialogTitle>
                         <DialogDescription>
-                            Are you sure you want to delete the permission <strong>{selectedPerm?.name}</strong>? This action cannot be undone.
+                            A custom permission has no effect until the
+                            application code checks for it.
                         </DialogDescription>
                     </DialogHeader>
-                    <DialogFooter>
-                        <Button variant="outline" onClick={() => setDeleteConfirmOpen(false)} disabled={processing}>
-                            Cancel
-                        </Button>
-                        <Button variant="destructive" onClick={handleDelete} disabled={processing}>
-                            {processing ? 'Deleting...' : 'Delete Permission'}
-                        </Button>
-                    </DialogFooter>
+                    <form onSubmit={handleSubmit}>
+                        <div className="grid gap-2 py-4">
+                            <Label htmlFor="permission-name">
+                                Permission Name
+                            </Label>
+                            <Input
+                                id="permission-name"
+                                value={form.data.name}
+                                onChange={(e) =>
+                                    form.setData('name', e.target.value)
+                                }
+                                placeholder="e.g. export_invoices"
+                                disabled={form.processing}
+                            />
+                            <InputError message={form.errors.name} />
+                        </div>
+                        <DialogFooter>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => setFormOpen(false)}
+                                disabled={form.processing}
+                            >
+                                Cancel
+                            </Button>
+                            <Button type="submit" disabled={form.processing}>
+                                {form.processing
+                                    ? 'Saving...'
+                                    : editing
+                                      ? 'Update Permission'
+                                      : 'Create Permission'}
+                            </Button>
+                        </DialogFooter>
+                    </form>
                 </DialogContent>
             </Dialog>
+
+            <ConfirmDeleteDialog
+                open={deleting !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setDeleting(null);
+                    }
+                }}
+                title="Delete Permission"
+                itemLabel={deleting?.name}
+                confirmLabel="Delete Permission"
+                processing={isDeleting}
+                onConfirm={handleDelete}
+            />
         </>
+    );
+}
+
+function PermissionRow({
+    permission,
+    onEdit,
+    onDelete,
+}: {
+    permission: PermissionOption;
+    onEdit: () => void;
+    onDelete: () => void;
+}) {
+    const { can } = usePermissions();
+
+    return (
+        <li className="flex min-h-12 items-center justify-between gap-3 px-4 py-2">
+            <div>
+                <p className="text-sm">{permission.label}</p>
+                <p className="font-mono text-[11px] text-muted-foreground">
+                    {permission.name}
+                </p>
+            </div>
+            <div className="flex items-center gap-1">
+                <span className="text-xs whitespace-nowrap text-muted-foreground">
+                    {permission.roles_count} role
+                    {permission.roles_count === 1 ? '' : 's'}
+                </span>
+                {!permission.is_system && can('update_permissions') && (
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8"
+                        aria-label={`Edit ${permission.name}`}
+                        onClick={onEdit}
+                    >
+                        <Pencil className="size-4" />
+                    </Button>
+                )}
+                {!permission.is_system && can('delete_permissions') && (
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-8"
+                        aria-label={`Delete ${permission.name}`}
+                        onClick={onDelete}
+                    >
+                        <Trash2 className="size-4 text-red-500" />
+                    </Button>
+                )}
+            </div>
+        </li>
     );
 }

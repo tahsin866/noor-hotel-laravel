@@ -14,6 +14,7 @@ import {
     SidebarMenuButton,
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
+import { usePermissions } from '@/hooks/use-permissions';
 import { dashboard } from '@/routes';
 import { edit as editSecurity } from '@/routes/security';
 import type { NavItem } from '@/types';
@@ -23,47 +24,47 @@ const mainNavItems: NavItem[] = [
         title: 'ড্যাশবোর্ড',
         href: dashboard(),
         icon: LayoutGrid,
-        permission: 'view_dashboard',
+        permissions: ['view_dashboard'],
     },
     {
         title: 'পার্টি',
         href: '/party',
         icon: Users,
-        permission: 'manage_parties',
+        permissions: ['view_parties'],
     },
     {
         title: 'ক্রয় অর্ডার',
         href: '/po',
         icon: ShoppingCart,
-        permission: 'manage_products',
+        permissions: ['view_products'],
     },
     {
         title: 'চালান',
         href: '/chalans',
         icon: Truck,
-        permissions: ['manage_challans', 'print_challans'],
+        permissions: ['view_challans'],
     },
     {
         title: 'চালান (Invoice)',
         href: '/invoices',
         icon: FileText,
-        permission: 'manage_invoices',
+        permissions: ['view_invoices'],
     },
     {
         title: 'পেমেন্ট',
         href: '/payments',
         icon: BarChart3,
-        permission: 'manage_payments',
+        permissions: ['view_payments'],
     },
     {
         title: 'রিপোর্ট',
         href: '/report',
         icon: BarChart3,
         children: [
-            { title: 'ক্রয় রিপোর্ট', href: '/report/purchase', icon: ShoppingCart },
-            { title: 'চালান রিপোর্ট', href: '/report/challan', icon: Truck },
-            { title: 'ইনভয়েস রিপোর্ট', href: '/report/invoice', icon: FileText },
-            { title: 'পেমেন্ট রিপোর্ট', href: '/report/payment', icon: CreditCard },
+            { title: 'ক্রয় রিপোর্ট', href: '/report/purchase', icon: ShoppingCart, permissions: ['view_purchase_reports'] },
+            { title: 'চালান রিপোর্ট', href: '/report/challan', icon: Truck, permissions: ['view_challan_reports'] },
+            { title: 'ইনভয়েস রিপোর্ট', href: '/report/invoice', icon: FileText, permissions: ['view_invoice_reports'] },
+            { title: 'পেমেন্ট রিপোর্ট', href: '/report/payment', icon: CreditCard, permissions: ['view_payment_reports'] },
         ],
     },
     {
@@ -75,6 +76,7 @@ const mainNavItems: NavItem[] = [
         title: 'ইমেইল',
         href: '/emails',
         icon: Inbox,
+        permissions: ['view_emails'],
     },
     {
         title: 'নোটিফিকেশন',
@@ -85,6 +87,7 @@ const mainNavItems: NavItem[] = [
         title: 'ট্র্যাশ',
         href: '/trash',
         icon: Trash2,
+        permissions: ['view_trash'],
     },
 ];
 
@@ -93,16 +96,19 @@ const adminNavItems: NavItem[] = [
         title: 'ব্যবহারকারী',
         href: '/admin/users',
         icon: UserCog,
+        permissions: ['view_users'],
     },
     {
         title: 'ভূমিকা',
         href: '/admin/roles',
         icon: Shield,
+        permissions: ['view_roles'],
     },
     {
         title: 'অনুমতি',
         href: '/admin/permissions',
         icon: Lock,
+        permissions: ['view_permissions'],
     },
 ];
 
@@ -120,21 +126,26 @@ const footerNavItems: NavItem[] = [
 ];
 
 export function AppSidebar() {
-    const userPermissions = usePage().props.permissions ?? [];
+    const { can } = usePermissions();
     const unreadCount = Number(usePage().props.notification_unread_count ?? 0);
-    const isAdmin = userPermissions.includes('manage_users') || userPermissions.includes('manage_roles');
 
-    const visibleMainItems = mainNavItems.map((item) =>
-        item.title === 'নোটিফিকেশন' && unreadCount > 0 ? { ...item, badge: unreadCount } : item
-    ).filter((item) => {
-        if (!item.permission && !item.permissions) {
-return true;
-}
+    /** Drop entries the user may not open, and groups left without children. */
+    const allowed = (items: NavItem[]): NavItem[] =>
+        items
+            .filter((item) => !item.permissions || can(...item.permissions))
+            .map((item) =>
+                item.children
+                    ? { ...item, children: allowed(item.children) }
+                    : item,
+            )
+            .filter((item) => !item.children || item.children.length > 0);
 
-        const required = item.permissions ?? (item.permission ? [item.permission] : []);
-
-        return required.some((perm) => userPermissions.includes(perm));
-    });
+    const visibleMainItems = allowed(mainNavItems).map((item) =>
+        item.href === '/notifications' && unreadCount > 0
+            ? { ...item, badge: unreadCount }
+            : item,
+    );
+    const visibleAdminItems = allowed(adminNavItems);
 
     return (
         <Sidebar collapsible="icon" variant="inset">
@@ -152,7 +163,9 @@ return true;
 
             <SidebarContent>
                 <NavMain items={visibleMainItems} />
-                {isAdmin && <NavMain items={adminNavItems} />}
+                {visibleAdminItems.length > 0 && (
+                    <NavMain items={visibleAdminItems} />
+                )}
             </SidebarContent>
 
             <SidebarFooter>

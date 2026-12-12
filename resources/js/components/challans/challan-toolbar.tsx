@@ -4,6 +4,7 @@ import type { ChallanStatus, Party } from '@/components/challans/types';
 import PartyCombobox from '@/components/shared/party-combobox';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { usePermissions } from '@/hooks/use-permissions';
 
 type ChallanFiltersProps = {
     parties: Party[];
@@ -84,6 +85,8 @@ export function ChallanBulkBar({
     onStatusChange,
     onClear,
 }: ChallanBulkBarProps) {
+    const { can } = usePermissions();
+
     if (count === 0) {
         return null;
     }
@@ -96,42 +99,50 @@ export function ChallanBulkBar({
                 {count} selected
             </span>
             <div className="flex items-center gap-2">
-                <Button
-                    variant="outline"
-                    size="sm"
-                    className={actionClass}
-                    onClick={onPrint}
-                >
-                    <Printer className="mr-1 size-3" />
-                    Print
-                </Button>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    className={actionClass}
-                    onClick={() => onStatusChange('dispatched')}
-                >
-                    <Send className="mr-1 size-3" />
-                    Dispatch
-                </Button>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    className={actionClass}
-                    onClick={() => onStatusChange('delivered')}
-                >
-                    <Send className="mr-1 size-3" />
-                    Deliver
-                </Button>
-                <Button
-                    variant="outline"
-                    size="sm"
-                    className={actionClass}
-                    onClick={() => onStatusChange('cancelled')}
-                >
-                    <Trash2 className="mr-1 size-3" />
-                    Cancel
-                </Button>
+                {can('print_challans') && (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className={actionClass}
+                        onClick={onPrint}
+                    >
+                        <Printer className="mr-1 size-3" />
+                        Print
+                    </Button>
+                )}
+                {can('dispatch_challans') && (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className={actionClass}
+                        onClick={() => onStatusChange('dispatched')}
+                    >
+                        <Send className="mr-1 size-3" />
+                        Dispatch
+                    </Button>
+                )}
+                {can('dispatch_challans') && (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className={actionClass}
+                        onClick={() => onStatusChange('delivered')}
+                    >
+                        <Send className="mr-1 size-3" />
+                        Deliver
+                    </Button>
+                )}
+                {can('cancel_challans') && (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className={actionClass}
+                        onClick={() => onStatusChange('cancelled')}
+                    >
+                        <Trash2 className="mr-1 size-3" />
+                        Cancel
+                    </Button>
+                )}
             </div>
             <button
                 onClick={onClear}

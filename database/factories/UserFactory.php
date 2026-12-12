@@ -2,6 +2,8 @@
 
 namespace Database\Factories;
 
+use App\Models\Permission;
+use App\Models\Role;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Facades\Hash;
@@ -56,5 +58,31 @@ class UserFactory extends Factory
             'two_factor_recovery_codes' => encrypt(json_encode(['recovery-code-1'])),
             'two_factor_confirmed_at' => now(),
         ]);
+    }
+
+    /**
+     * Give the user the role that bypasses every permission check.
+     */
+    public function superAdmin(): static
+    {
+        return $this->afterCreating(function (User $user): void {
+            $user->roles()->attach(Role::firstOrCreate(['name' => Role::SUPER_ADMIN]));
+        });
+    }
+
+    /**
+     * Give the user a dedicated role holding exactly these permissions.
+     */
+    public function withPermissions(string ...$permissions): static
+    {
+        return $this->afterCreating(function (User $user) use ($permissions): void {
+            $role = Role::create(['name' => 'role_'.Str::lower(Str::random(12))]);
+
+            foreach ($permissions as $permission) {
+                $role->permissions()->attach(Permission::firstOrCreate(['name' => $permission]));
+            }
+
+            $user->roles()->attach($role);
+        });
     }
 }

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import Heading from '@/components/heading';
 import { Button } from '@/components/ui/button';
+import { usePermissions } from '@/hooks/use-permissions';
 
 type TrashRow = {
     id: number;
@@ -46,6 +47,7 @@ return d;
 }
 
 export default function Trash({ items }: { items: TrashItems }) {
+    const { can } = usePermissions();
     const [busy, setBusy] = useState<string | null>(null);
 
     const restore = (model: string, id: number) => {
@@ -137,26 +139,30 @@ return null;
                                                     <td className="px-4 py-2.5 text-xs text-muted-foreground">{fmtDateTime(row.deleted_at)}</td>
                                                     <td className="px-4 py-2.5">
                                                         <div className="flex items-center justify-center gap-1.5">
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="sm"
-                                                                className="h-7 px-2 text-xs text-emerald-700 dark:text-emerald-400"
-                                                                disabled={busy === `${section.key}-${row.id}`}
-                                                                onClick={() => restore(section.key, row.id)}
-                                                            >
-                                                                <RotateCcw className="mr-1 size-3.5" />
-                                                                Restore
-                                                            </Button>
-                                                            <Button
-                                                                variant="ghost"
-                                                                size="sm"
-                                                                className="h-7 w-7 px-0 text-red-600"
-                                                                title="Permanently delete"
-                                                                disabled={busy === `${section.key}-${row.id}`}
-                                                                onClick={() => forceDelete(section.key, row.id, row.name)}
-                                                            >
-                                                                <Trash2 className="size-3.5" />
-                                                            </Button>
+                                                            {can('restore_trash') && (
+                                                                <Button
+                                                                    variant="ghost"
+                                                                    size="sm"
+                                                                    className="h-7 px-2 text-xs text-emerald-700 dark:text-emerald-400"
+                                                                    disabled={busy === `${section.key}-${row.id}`}
+                                                                    onClick={() => restore(section.key, row.id)}
+                                                                >
+                                                                    <RotateCcw className="mr-1 size-3.5" />
+                                                                    Restore
+                                                                </Button>
+                                                            )}
+                                                            {can('delete_trash') && (
+                                                                <Button
+                                                                    variant="ghost"
+                                                                    size="sm"
+                                                                    className="h-7 w-7 px-0 text-red-600"
+                                                                    title="Permanently delete"
+                                                                    disabled={busy === `${section.key}-${row.id}`}
+                                                                    onClick={() => forceDelete(section.key, row.id, row.name)}
+                                                                >
+                                                                    <Trash2 className="size-3.5" />
+                                                                </Button>
+                                                            )}
                                                         </div>
                                                     </td>
                                                 </tr>

@@ -3,10 +3,8 @@
 use App\Models\Challan;
 use App\Models\ChallanItem;
 use App\Models\Party;
-use App\Models\Permission;
 use App\Models\Product;
 use App\Models\ProductMeal;
-use App\Models\Role;
 use App\Models\User;
 
 function createChallanAllocationProduct(int $quantity = 50): Product
@@ -25,13 +23,7 @@ function createChallanAllocationProduct(int $quantity = 50): Product
 
 function actingAsChallanPageUser($test): void
 {
-    $permission = Permission::firstOrCreate(['name' => 'manage_challans']);
-    $role = Role::firstOrCreate(['name' => 'test_challan_allocator']);
-    $role->permissions()->syncWithoutDetaching([$permission->id]);
-    $user = User::factory()->create();
-    $user->roles()->syncWithoutDetaching([$role->id]);
-
-    $test->actingAs($user);
+    $test->actingAs(User::factory()->withPermissions('view_challans', 'view_products')->create());
 }
 
 test('the chalans page exposes allocated_quantity counting pending challans', function () {
