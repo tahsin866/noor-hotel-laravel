@@ -30,7 +30,7 @@ RUN apk add --no-cache nodejs npm
 ENV NODE_OPTIONS="--max-old-space-size=4096"
 
 # Package files কপি করা
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json .npmrc ./
 
 # Clean install — devDependencies অবশ্যই দরকার (NODE_ENV=production থাকলে npm ci এগুলো বাদ দেয়)
 RUN npm ci --include=dev
