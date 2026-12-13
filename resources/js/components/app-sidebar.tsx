@@ -58,6 +58,7 @@ const mainNavItems: NavItem[] = [
     {
         title: 'রিপোর্ট',
         href: '/report',
+        permission: 'view_reports',
         icon: BarChart3,
         children: [
             { title: 'ক্রয় রিপোর্ট', href: '/report/purchase', icon: ShoppingCart },
@@ -74,6 +75,7 @@ const mainNavItems: NavItem[] = [
     {
         title: 'ইমেইল',
         href: '/emails',
+        permission: 'manage_products',
         icon: Inbox,
     },
     {
@@ -84,6 +86,7 @@ const mainNavItems: NavItem[] = [
     {
         title: 'ট্র্যাশ',
         href: '/trash',
+        permission: 'manage_trash',
         icon: Trash2,
     },
 ];
@@ -120,9 +123,10 @@ const footerNavItems: NavItem[] = [
 ];
 
 export function AppSidebar() {
-    const userPermissions = usePage().props.permissions ?? [];
+    const userPermissions = (usePage().props.permissions ?? []) as string[];
     const unreadCount = Number(usePage().props.notification_unread_count ?? 0);
-    const isAdmin = userPermissions.includes('manage_users') || userPermissions.includes('manage_roles');
+    // Users, roles and permissions are managed by super admins only.
+    const isSuperAdmin = Boolean(usePage().props.is_super_admin);
 
     const visibleMainItems = mainNavItems.map((item) =>
         item.title === 'নোটিফিকেশন' && unreadCount > 0 ? { ...item, badge: unreadCount } : item
@@ -152,7 +156,7 @@ return true;
 
             <SidebarContent>
                 <NavMain items={visibleMainItems} />
-                {isAdmin && <NavMain items={adminNavItems} />}
+                {isSuperAdmin && <NavMain items={adminNavItems} />}
             </SidebarContent>
 
             <SidebarFooter>

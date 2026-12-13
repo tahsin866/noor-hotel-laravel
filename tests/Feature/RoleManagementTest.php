@@ -110,14 +110,14 @@ test('role permission seeder creates expected roles and permissions', function (
     $this->seed(RolePermissionSeeder::class);
 
     expect(Role::count())->toBe(4);
-    expect(Permission::count())->toBe(11);
+    expect(Permission::count())->toBe(13);
 
     $superAdmin = Role::where('name', 'super_admin')->first();
-    expect($superAdmin->permissions()->count())->toBe(11);
+    expect($superAdmin->permissions()->count())->toBe(13);
 
     $moderator = Role::where('name', 'moderator')->first();
-    expect($moderator->permissions()->count())->toBe(9);
+    expect($moderator->permissions()->count())->toBe(11);
 
     $accountant = Role::where('name', 'accountant')->first();
-    expect($accountant->permissions()->count())->toBe(4);
+    expect($accountant->permissions()->count())->toBe(5);
 });

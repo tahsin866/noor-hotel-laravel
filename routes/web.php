@@ -20,7 +20,7 @@ Route::get('/', fn () => redirect()->route('login'))->name('home');
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
 
-    Route::middleware(['auth', 'verified', 'permission:manage_parties'])->prefix('party')->name('party.')->group(function () {
+    Route::middleware(['permission:manage_parties'])->prefix('party')->name('party.')->group(function () {
         Route::get('/', [PartyController::class, 'index'])->name('index');
         Route::post('/', [PartyController::class, 'store']);
     });
@@ -33,46 +33,51 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
     Route::middleware(['permission:manage_payments'])->get('payments', PaymentPageController::class)->name('payments');
 
-    Route::get('report', function () {
-        return Inertia::render('noor-hotel/reports/report');
-    })->name('report');
+    Route::middleware('permission:view_reports')->group(function () {
+        Route::get('report', function () {
+            return Inertia::render('noor-hotel/reports/report');
+        })->name('report');
 
-    Route::get('report/purchase', function () {
-        return Inertia::render('noor-hotel/reports/purchase-report', [
-            'parties' => \App\Models\Party::select('id', 'party_name')->get(),
-        ]);
-    })->name('report.purchase');
+        Route::get('report/purchase', function () {
+            return Inertia::render('noor-hotel/reports/purchase-report', [
+                'parties' => \App\Models\Party::select('id', 'party_name')->get(),
+            ]);
+        })->name('report.purchase');
 
-    Route::get('report/challan', function () {
-        return Inertia::render('noor-hotel/reports/challan-report', [
-            'parties' => \App\Models\Party::select('id', 'party_name')->get(),
-        ]);
-    })->name('report.challan');
+        Route::get('report/challan', function () {
+            return Inertia::render('noor-hotel/reports/challan-report', [
+                'parties' => \App\Models\Party::select('id', 'party_name')->get(),
+            ]);
+        })->name('report.challan');
 
-    Route::get('report/invoice', function () {
-        return Inertia::render('noor-hotel/reports/invoice-report', [
-            'parties' => \App\Models\Party::select('id', 'party_name')->get(),
-        ]);
-    })->name('report.invoice');
+        Route::get('report/invoice', function () {
+            return Inertia::render('noor-hotel/reports/invoice-report', [
+                'parties' => \App\Models\Party::select('id', 'party_name')->get(),
+            ]);
+        })->name('report.invoice');
 
-    Route::get('report/payment', function () {
-        return Inertia::render('noor-hotel/reports/payment-report', [
-            'parties' => \App\Models\Party::select('id', 'party_name')->get(),
-        ]);
-    })->name('report.payment');
+        Route::get('report/payment', function () {
+            return Inertia::render('noor-hotel/reports/payment-report', [
+                'parties' => \App\Models\Party::select('id', 'party_name')->get(),
+            ]);
+        })->name('report.payment');
+    });
 
-    Route::get('emails', EmailedPurchaseOrdersController::class)->name('emails');
+    Route::get('emails', EmailedPurchaseOrdersController::class)->middleware('permission:manage_products')->name('emails');
 
     Route::get('notifications', [NotificationsController::class, 'index'])->name('notifications');
     Route::post('notifications/read-all', [NotificationsController::class, 'readAll'])->name('notifications.read-all');
     Route::post('notifications/{notification}/read', [NotificationsController::class, 'read'])->name('notifications.read');
     Route::delete('notifications/{notification}', [NotificationsController::class, 'destroy'])->name('notifications.destroy');
 
-    Route::get('trash', [TrashController::class, 'index'])->name('trash');
-    Route::post('trash/{model}/{id}/restore', [TrashController::class, 'restore'])->name('trash.restore');
-    Route::delete('trash/{model}/{id}', [TrashController::class, 'destroy'])->name('trash.destroy');
+    Route::middleware('permission:manage_trash')->group(function () {
+        Route::get('trash', [TrashController::class, 'index'])->name('trash');
+        Route::post('trash/{model}/{id}/restore', [TrashController::class, 'restore'])->name('trash.restore');
+        Route::delete('trash/{model}/{id}', [TrashController::class, 'destroy'])->name('trash.destroy');
+    });
 
-    Route::middleware(['role:super_admin,admin'])->prefix('admin')->name('admin.')->group(function () {
+    // Admin area: only super admins can manage users, roles and permissions.
+    Route::middleware('role:super_admin')->prefix('admin')->name('admin.')->group(function () {
         Route::get('users', [UserController::class, 'index'])->name('users.index');
         Route::post('users', [UserController::class, 'store'])->name('users.store');
         Route::put('users/{user}', [UserController::class, 'update'])->name('users.update');
@@ -85,6 +90,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
 
         Route::get('permissions', [PermissionController::class, 'index'])->name('permissions.index');
         Route::post('permissions', [PermissionController::class, 'store'])->name('permissions.store');
+        Route::put('permissions/{permission}', [PermissionController::class, 'update'])->name('permissions.update');
         Route::delete('permissions/{permission}', [PermissionController::class, 'destroy'])->name('permissions.destroy');
     });
 });

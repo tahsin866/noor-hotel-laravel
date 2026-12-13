@@ -18,6 +18,20 @@ pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
 
+// API and report routes need a logged-in user with permissions. These suites test business
+// logic, so they run as a super admin by default; access rules live in RolePermissionTest.
+pest()->beforeEach(function () {
+    $this->signInAsSuperAdmin();
+})->in(
+    'Feature/party',
+    'Feature/Reports',
+    'Feature/InvoiceItemSequenceTest.php',
+    'Feature/InvoiceSystemPoTest.php',
+    'Feature/PaymentModuleTest.php',
+    'Feature/PurchaseOrderReminderTest.php',
+    'Feature/RecordCreatedNotificationTest.php',
+);
+
 /*
 |--------------------------------------------------------------------------
 | Expectations

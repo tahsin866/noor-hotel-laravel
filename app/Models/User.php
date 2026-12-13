@@ -60,9 +60,39 @@ class User extends Authenticatable implements PasskeyUser
         return $this->belongsToMany(Role::class, 'role_user');
     }
 
-    /** @return \Illuminate\Support\Collection<int, Permission> */
+    public function isSuperAdmin(): bool
+    {
+        return $this->roles->contains('name', Role::SUPER_ADMIN);
+    }
+
+    /**
+     * All permissions granted through the user's roles.
+     * A super admin implicitly has every permission, including ones created later.
+     *
+     * @return \Illuminate\Support\Collection<int, Permission>
+     */
     public function allPermissions()
     {
-        return $this->roles->flatMap(fn (Role $role) => $role->permissions);
+        if ($this->isSuperAdmin()) {
+            return Permission::all();
+        }
+
+        $this->loadMissing('roles.permissions');
+
+        return $this->roles->flatMap(fn (Role $role) => $role->permissions)->unique('id')->values();
+    }
+
+    public function hasPermission(string ...$permissions): bool
+    {
+        if ($this->isSuperAdmin()) {
+            return true;
+        }
+
+        return $this->allPermissions()->whereIn('name', $permissions)->isNotEmpty();
+    }
+
+    public function hasRole(string ...$roles): bool
+    {
+        return $this->roles->whereIn('name', $roles)->isNotEmpty();
     }
 }

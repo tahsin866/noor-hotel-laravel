@@ -1,4 +1,7 @@
 import { Head, router } from '@inertiajs/react';
+import { Pencil, Plus, Trash2, Shield } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -13,21 +16,18 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
-import { toast } from 'sonner';
-import { Pencil, Plus, Trash2, Shield } from 'lucide-react';
-import { useState } from 'react';
+
+const SUPER_ADMIN = 'super_admin';
+
+/** Laravel returns validation errors as string arrays; keep the first message per field. */
+const firstErrors = (errors: Record<string, string[] | string> = {}): Record<string, string> =>
+    Object.fromEntries(Object.entries(errors).map(([key, value]) => [key, Array.isArray(value) ? value[0] : value]));
 
 type PropRole = {
     id: number;
     name: string;
     guard: string;
+    users_count?: number;
     permissions: {
         id: number;
         name: string;
@@ -49,6 +49,19 @@ export default function RolesIndex({ roles, permissions }: { roles: PropRole[]; 
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [selectedPerms, setSelectedPerms] = useState<number[]>([]);
 
+    const handleAddOpenChange = (open: boolean) => {
+        if (open) {
+            setSelectedPerms([]);
+            setErrors({});
+        }
+
+        setAddOpen(open);
+    };
+
+    const toggleAll = () => {
+        setSelectedPerms((prev) => (prev.length === permissions.length ? [] : permissions.map((p) => p.id)));
+    };
+
     const openEdit = (role: PropRole) => {
         setSelectedRole(role);
         setSelectedPerms(role.permissions.map((p) => p.id));
@@ -56,7 +69,7 @@ export default function RolesIndex({ roles, permissions }: { roles: PropRole[]; 
         setEditOpen(true);
     };
 
-    const openDelete = (role: Role) => {
+    const openDelete = (role: PropRole) => {
         setSelectedRole(role);
         setDeleteConfirmOpen(true);
     };
@@ -77,22 +90,23 @@ export default function RolesIndex({ roles, permissions }: { roles: PropRole[]; 
             const response = await fetch('/admin/roles', {
                 method: 'POST',
                 headers: {
+                    Accept: 'application/json',
                     'Content-Type': 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',
                 },
                 body: JSON.stringify(body),
             });
 
-            const data = await response.json();
+            const data = await response.json().catch(() => ({}));
 
             if (response.ok) {
                 toast.success('Role created successfully');
                 setAddOpen(false);
                 form.reset();
                 setSelectedPerms([]);
-                router.reload();
+                router.reload({ only: ['roles'] });
             } else if (response.status === 422) {
-                setErrors(data.errors || {});
+                setErrors(firstErrors(data.errors));
                 toast.error('Please check the form for errors');
             } else {
                 toast.error(data.message || 'Something went wrong.');
@@ -106,7 +120,11 @@ export default function RolesIndex({ roles, permissions }: { roles: PropRole[]; 
 
     const handleUpdate = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        if (!selectedRole) return;
+
+        if (!selectedRole) {
+return;
+}
+
         setProcessing(true);
         setErrors({});
 
@@ -119,22 +137,23 @@ export default function RolesIndex({ roles, permissions }: { roles: PropRole[]; 
             const response = await fetch(`/admin/roles/${selectedRole.id}`, {
                 method: 'PUT',
                 headers: {
+                    Accept: 'application/json',
                     'Content-Type': 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',
                 },
                 body: JSON.stringify(body),
             });
 
-            const data = await response.json();
+            const data = await response.json().catch(() => ({}));
 
             if (response.ok) {
                 toast.success('Role updated successfully');
                 setEditOpen(false);
                 setSelectedRole(null);
                 setSelectedPerms([]);
-                router.reload();
+                router.reload({ only: ['roles'] });
             } else if (response.status === 422) {
-                setErrors(data.errors || {});
+                setErrors(firstErrors(data.errors));
                 toast.error('Please check the form for errors');
             } else {
                 toast.error(data.message || 'Something went wrong.');
@@ -147,24 +166,28 @@ export default function RolesIndex({ roles, permissions }: { roles: PropRole[]; 
     };
 
     const handleDelete = async () => {
-        if (!selectedRole) return;
+        if (!selectedRole) {
+return;
+}
+
         setProcessing(true);
 
         try {
             const response = await fetch(`/admin/roles/${selectedRole.id}`, {
                 method: 'DELETE',
                 headers: {
+                    Accept: 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',
                 },
             });
 
-            const data = await response.json();
+            const data = await response.json().catch(() => ({}));
 
             if (response.ok) {
                 toast.success('Role deleted successfully');
                 setDeleteConfirmOpen(false);
                 setSelectedRole(null);
-                router.reload();
+                router.reload({ only: ['roles'] });
             } else {
                 toast.error(data.message || 'Something went wrong.');
             }
@@ -192,7 +215,7 @@ export default function RolesIndex({ roles, permissions }: { roles: PropRole[]; 
                         </div>
                         <Heading variant="small" title="Roles" description="Manage roles and their permissions" />
                     </div>
-                    <Dialog open={addOpen} onOpenChange={setAddOpen}>
+                    <Dialog open={addOpen} onOpenChange={handleAddOpenChange}>
                         <DialogTrigger asChild>
                             <Button>
                                 <Plus className="mr-1.5 size-4" />
@@ -212,7 +235,14 @@ export default function RolesIndex({ roles, permissions }: { roles: PropRole[]; 
                                         <InputError message={errors.name} />
                                     </div>
                                     <div className="grid gap-2">
+                                        <div className="flex items-center justify-between">
                                         <Label>Permissions</Label>
+                                        {permissions.length > 0 && (
+                                            <button type="button" className="text-xs text-muted-foreground underline" onClick={toggleAll}>
+                                                {selectedPerms.length === permissions.length ? 'Clear all' : 'Select all'}
+                                            </button>
+                                        )}
+                                    </div>
                                         <div className="max-h-60 overflow-y-auto rounded-md border border-input bg-muted/30 p-3">
                                             {permissions.length === 0 ? (
                                                 <p className="text-xs text-muted-foreground">No permissions available.</p>
@@ -261,16 +291,21 @@ export default function RolesIndex({ roles, permissions }: { roles: PropRole[]; 
                                     <div>
                                         <h3 className="text-sm font-semibold">{role.name}</h3>
                                         <p className="text-xs text-muted-foreground">
-                                            {role.permissions.length} permission{role.permissions.length === 1 ? '' : 's'} assigned
+                                            {role.name === SUPER_ADMIN
+                                                ? 'Has every permission automatically'
+                                                : `${role.permissions.length} permission${role.permissions.length === 1 ? '' : 's'} assigned`}
+                                            {role.users_count !== undefined && ` · ${role.users_count} user${role.users_count === 1 ? '' : 's'}`}
                                         </p>
                                     </div>
                                     <div className="flex gap-2">
                                         <Button variant="ghost" size="icon" className="size-8" onClick={() => openEdit(role)}>
                                             <Pencil className="size-4" />
                                         </Button>
-                                        <Button variant="ghost" size="icon" className="size-8" onClick={() => openDelete(role)}>
-                                            <Trash2 className="size-4 text-red-500" />
-                                        </Button>
+                                        {role.name !== SUPER_ADMIN && (
+                                            <Button variant="ghost" size="icon" className="size-8" onClick={() => openDelete(role)} aria-label={`Delete ${role.name}`}>
+                                                <Trash2 className="size-4 text-red-500" />
+                                            </Button>
+                                        )}
                                     </div>
                                 </div>
                                 <div className="mt-3 flex flex-wrap gap-2">
@@ -301,12 +336,19 @@ export default function RolesIndex({ roles, permissions }: { roles: PropRole[]; 
                                         id="edit-name"
                                         value={selectedRole.name}
                                         onChange={(e) => setSelectedRole({ ...selectedRole, name: e.target.value })}
-                                        disabled={processing}
+                                        disabled={processing || selectedRole.name === SUPER_ADMIN}
                                     />
                                     <InputError message={errors.name} />
                                 </div>
                                 <div className="grid gap-2">
-                                    <Label>Permissions</Label>
+                                    <div className="flex items-center justify-between">
+                                        <Label>Permissions</Label>
+                                        {permissions.length > 0 && (
+                                            <button type="button" className="text-xs text-muted-foreground underline" onClick={toggleAll}>
+                                                {selectedPerms.length === permissions.length ? 'Clear all' : 'Select all'}
+                                            </button>
+                                        )}
+                                    </div>
                                     <div className="max-h-60 overflow-y-auto rounded-md border border-input bg-muted/30 p-3">
                                         {permissions.length === 0 ? (
                                             <p className="text-xs text-muted-foreground">No permissions available.</p>

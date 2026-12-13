@@ -7,6 +7,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Role extends Model
 {
+    public const SUPER_ADMIN = 'super_admin';
+
     protected $fillable = ['name', 'guard'];
 
     /**

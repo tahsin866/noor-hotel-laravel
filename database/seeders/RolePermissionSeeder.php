@@ -22,6 +22,8 @@ class RolePermissionSeeder extends Seeder
             'print_challans',
             'dispatch_challans',
             'cancel_challans',
+            'view_reports',
+            'manage_trash',
         ];
 
         foreach ($permissions as $perm) {
@@ -45,6 +47,7 @@ class RolePermissionSeeder extends Seeder
             'manage_invoices',
             'manage_payments',
             'print_challans',
+            'view_reports',
         ])));
     }
 }

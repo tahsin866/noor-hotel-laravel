@@ -21,7 +21,7 @@ function createChallanPrintProduct(): Product
 
 function actingAsChallanUser($test): void
 {
-    $test->actingAs(User::factory()->create());
+    $test->signInAsSuperAdmin();
 }
 
 test('creating a challan persists show_print_date false', function () {

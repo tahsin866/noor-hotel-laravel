@@ -1,4 +1,7 @@
 import { Head, router } from '@inertiajs/react';
+import { Pencil, Plus, Trash2, UserCog } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
 import Heading from '@/components/heading';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
@@ -13,16 +16,10 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/components/ui/select';
-import { toast } from 'sonner';
-import { Pencil, Plus, Trash2, UserCog } from 'lucide-react';
-import { useState } from 'react';
+
+/** Laravel returns validation errors as string arrays; keep the first message per field. */
+const firstErrors = (errors: Record<string, string[] | string> = {}): Record<string, string> =>
+    Object.fromEntries(Object.entries(errors).map(([key, value]) => [key, Array.isArray(value) ? value[0] : value]));
 
 type Role = {
     id: number;
@@ -81,6 +78,7 @@ export default function UsersIndex({ users, roles }: { users: User[]; roles: Rol
             const response = await fetch('/admin/users', {
                 method: 'POST',
                 headers: {
+                    Accept: 'application/json',
                     'Content-Type': 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',
                 },
@@ -93,7 +91,7 @@ export default function UsersIndex({ users, roles }: { users: User[]; roles: Rol
                 }),
             });
 
-            const data = await response.json();
+            const data = await response.json().catch(() => ({}));
 
             if (response.ok) {
                 toast.success('User created successfully');
@@ -104,7 +102,7 @@ export default function UsersIndex({ users, roles }: { users: User[]; roles: Rol
                 setPasswordConfirmation('');
                 router.reload();
             } else if (response.status === 422) {
-                setErrors(data.errors || {});
+                setErrors(firstErrors(data.errors));
                 toast.error('Please check the form for errors');
             } else {
                 toast.error(data.message || 'Something went wrong.');
@@ -118,7 +116,11 @@ export default function UsersIndex({ users, roles }: { users: User[]; roles: Rol
 
     const handleUpdate = async (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        if (!selectedUser) return;
+
+        if (!selectedUser) {
+return;
+}
+
         setProcessing(true);
         setErrors({});
 
@@ -137,13 +139,14 @@ export default function UsersIndex({ users, roles }: { users: User[]; roles: Rol
             const response = await fetch(`/admin/users/${selectedUser.id}`, {
                 method: 'PUT',
                 headers: {
+                    Accept: 'application/json',
                     'Content-Type': 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',
                 },
                 body: JSON.stringify(body),
             });
 
-            const data = await response.json();
+            const data = await response.json().catch(() => ({}));
 
             if (response.ok) {
                 toast.success('User updated successfully');
@@ -154,7 +157,7 @@ export default function UsersIndex({ users, roles }: { users: User[]; roles: Rol
                 setPasswordConfirmation('');
                 router.reload();
             } else if (response.status === 422) {
-                setErrors(data.errors || {});
+                setErrors(firstErrors(data.errors));
                 toast.error('Please check the form for errors');
             } else {
                 toast.error(data.message || 'Something went wrong.');
@@ -167,18 +170,22 @@ export default function UsersIndex({ users, roles }: { users: User[]; roles: Rol
     };
 
     const handleDelete = async () => {
-        if (!selectedUser) return;
+        if (!selectedUser) {
+return;
+}
+
         setProcessing(true);
 
         try {
             const response = await fetch(`/admin/users/${selectedUser.id}`, {
                 method: 'DELETE',
                 headers: {
+                    Accept: 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',
                 },
             });
 
-            const data = await response.json();
+            const data = await response.json().catch(() => ({}));
 
             if (response.ok) {
                 toast.success('User deleted successfully');
