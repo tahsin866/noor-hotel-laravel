@@ -42,9 +42,9 @@ class HandleInertiaRequests extends Middleware
             'name' => config('app.name'),
             'auth' => [
                 'user' => $user?->load('roles'),
+                'permissions' => $user?->permissionNames() ?? [],
+                'is_super_admin' => $user?->isSuperAdmin() ?? false,
             ],
-            'permissions' => $user ? $user->allPermissions()->pluck('name')->all() : [],
-            'is_super_admin' => $user ? $user->isSuperAdmin() : false,
             'notification_unread_count' => $user ? $user->unreadNotifications()->count() : 0,
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];

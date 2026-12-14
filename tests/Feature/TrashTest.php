@@ -18,7 +18,7 @@ test('guests cannot mutate trash', function () {
 });
 
 test('trash page lists only soft deleted records', function () {
-    $user = $this->superAdmin();
+    $user = User::factory()->withPermissions('view_trash', 'restore_trash', 'delete_trash')->create();
     $party = Party::factory()->create(['party_name' => 'Trashed Co']);
     $active = Party::factory()->create(['party_name' => 'Active Co']);
 
@@ -35,7 +35,7 @@ test('trash page lists only soft deleted records', function () {
 });
 
 test('trash page includes products challans invoices and payments', function () {
-    $user = $this->superAdmin();
+    $user = User::factory()->withPermissions('view_trash', 'restore_trash', 'delete_trash')->create();
     $party = Party::factory()->create();
     $product = Product::factory()->create(['party_id' => $party->id]);
     $invoice = Invoice::factory()->create([
@@ -62,7 +62,7 @@ test('trash page includes products challans invoices and payments', function () 
 });
 
 test('users can restore a soft deleted record', function () {
-    $user = $this->superAdmin();
+    $user = User::factory()->withPermissions('view_trash', 'restore_trash', 'delete_trash')->create();
     $party = Party::factory()->create();
     $party->delete();
 
@@ -76,7 +76,7 @@ test('users can restore a soft deleted record', function () {
 });
 
 test('users can permanently delete a soft deleted record', function () {
-    $user = $this->superAdmin();
+    $user = User::factory()->withPermissions('view_trash', 'restore_trash', 'delete_trash')->create();
     $party = Party::factory()->create();
     $party->delete();
 
@@ -88,7 +88,7 @@ test('users can permanently delete a soft deleted record', function () {
 });
 
 test('restore and destroy reject unknown trash models', function () {
-    $user = $this->superAdmin();
+    $user = User::factory()->withPermissions('view_trash', 'restore_trash', 'delete_trash')->create();
 
     $this->actingAs($user)->post('/trash/unknown/1/restore')->assertNotFound();
     $this->actingAs($user)->delete('/trash/unknown/1')->assertNotFound();

@@ -4,50 +4,53 @@ namespace Database\Seeders;
 
 use App\Models\Permission;
 use App\Models\Role;
+use App\Support\PermissionRegistry;
 use Illuminate\Database\Seeder;
 
 class RolePermissionSeeder extends Seeder
 {
+    /**
+     * Safe to re-run: existing roles keep the permissions an admin gave them.
+     */
     public function run(): void
     {
-        $permissions = [
-            'manage_parties',
-            'manage_products',
-            'manage_challans',
-            'manage_invoices',
-            'manage_payments',
-            'manage_users',
-            'manage_roles',
-            'view_dashboard',
-            'print_challans',
-            'dispatch_challans',
-            'cancel_challans',
-            'view_reports',
-            'manage_trash',
-        ];
-
-        foreach ($permissions as $perm) {
-            Permission::firstOrCreate(['name' => $perm]);
+        foreach (PermissionRegistry::names() as $name) {
+            Permission::firstOrCreate(['name' => $name]);
         }
 
-        $allPermissions = Permission::all();
+        Role::firstOrCreate(['name' => Role::SUPER_ADMIN])
+            ->permissions()
+            ->sync(Permission::pluck('id'));
 
-        $superAdmin = Role::firstOrCreate(['name' => 'super_admin']);
-        $superAdmin->permissions()->sync($allPermissions);
+        foreach ($this->defaultRoles() as $name => $permissions) {
+            $role = Role::firstOrCreate(['name' => $name]);
 
-        $admin = Role::firstOrCreate(['name' => 'admin']);
-        $admin->permissions()->sync($allPermissions);
+            if ($role->wasRecentlyCreated) {
+                $role->permissions()->sync(Permission::whereIn('name', $permissions)->pluck('id'));
+            }
+        }
+    }
 
-        $moderator = Role::firstOrCreate(['name' => 'moderator']);
-        $moderator->permissions()->sync($allPermissions->filter(fn ($p) => ! in_array($p->name, ['manage_users', 'manage_roles'])));
-
-        $accountant = Role::firstOrCreate(['name' => 'accountant']);
-        $accountant->permissions()->sync($allPermissions->filter(fn ($p) => in_array($p->name, [
-            'view_dashboard',
-            'manage_invoices',
-            'manage_payments',
-            'print_challans',
-            'view_reports',
-        ])));
+    /**
+     * @return array<string, list<string>>
+     */
+    private function defaultRoles(): array
+    {
+        return [
+            'admin' => PermissionRegistry::names(),
+            'moderator' => [
+                ...PermissionRegistry::namesFor('dashboard', 'parties', 'products', 'challans', 'invoices', 'payments', 'reports', 'emails'),
+                'view_trash',
+                'restore_trash',
+            ],
+            'accountant' => [
+                ...PermissionRegistry::namesFor('dashboard', 'invoices', 'payments'),
+                'view_parties',
+                'view_challans',
+                'print_challans',
+                'view_invoice_reports',
+                'view_payment_reports',
+            ],
+        ];
     }
 }

@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\User;
+use App\Support\PermissionRegistry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -18,10 +20,12 @@ pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
 
-// API and report routes need a logged-in user with permissions. These suites test business
-// logic, so they run as a super admin by default; access rules live in RolePermissionTest.
+/*
+ * These suites cover business rules of endpoints that require a permission, so
+ * they run signed in with full access. Access itself is covered by AccessControlTest.
+ */
 pest()->beforeEach(function () {
-    $this->signInAsSuperAdmin();
+    $this->actingAs(User::factory()->withPermissions(...PermissionRegistry::names())->create());
 })->in(
     'Feature/party',
     'Feature/Reports',

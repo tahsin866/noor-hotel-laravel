@@ -11,7 +11,7 @@ export type NavItem = {
     href: NonNullable<InertiaLinkProps['href']>;
     icon?: LucideIcon | null;
     isActive?: boolean;
-    permission?: string;
+    /** Shown when the user holds at least one of these. */
     permissions?: string[];
     badge?: string | number;
     children?: NavItem[];

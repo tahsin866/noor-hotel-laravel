@@ -6,14 +6,34 @@ use App\Models\Challan;
 use App\Models\Invoice;
 use App\Models\Party;
 use App\Models\Product;
+use App\Models\User;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class DashboardController extends Controller
 {
-    public function __invoke(): Response
+    /**
+     * Pages a user without dashboard access is sent to after login, in order.
+     *
+     * @var array<string, string>
+     */
+    private const FALLBACK_PAGES = [
+        'view_products' => 'po',
+        'view_challans' => 'chalans',
+        'view_invoices' => 'invoices',
+        'view_payments' => 'payments',
+        'view_parties' => 'party.index',
+    ];
+
+    public function __invoke(Request $request): Response|RedirectResponse
     {
+        if (! $request->user()->hasAnyPermission('view_dashboard')) {
+            return $this->redirectToFirstAllowedPage($request->user());
+        }
+
         $stats = [
             'totalParties' => Party::count(),
             'totalProducts' => Product::count(),
@@ -99,5 +119,16 @@ class DashboardController extends Controller
             'recentChallans' => $recentChallans,
             'recentInvoices' => $recentInvoices,
         ]);
+    }
+
+    private function redirectToFirstAllowedPage(User $user): RedirectResponse
+    {
+        foreach (self::FALLBACK_PAGES as $permission => $route) {
+            if ($user->hasAnyPermission($permission)) {
+                return to_route($route);
+            }
+        }
+
+        return to_route('profile.edit');
     }
 }

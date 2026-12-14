@@ -27,6 +27,7 @@ import StatusBadge from '@/components/shared/status-badge';
 import TablePagination from '@/components/shared/table-pagination';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { usePermissions } from '@/hooks/use-permissions';
 import { apiRequest } from '@/lib/api';
 
 async function fetchInvoice(id: number): Promise<Invoice | null> {
@@ -46,6 +47,7 @@ export default function Invoices({
     challans: SelectableChallan[];
     focusInvoice?: { id: number; invoice_number: string } | null;
 }) {
+    const { can } = usePermissions();
     const list = useInvoiceList(focusInvoice?.invoice_number ?? '');
     const form = useInvoiceForm({ parties, products, challans });
 
@@ -257,7 +259,7 @@ export default function Invoices({
                         />
                     </div>
                     <div className="flex items-center gap-2">
-                        {selectedIds.length > 0 && (
+                        {selectedIds.length > 0 && can('print_invoices') && (
                             <Button
                                 onClick={printSelected}
                                 className="bg-purple-500 hover:bg-purple-600"
@@ -273,10 +275,12 @@ export default function Invoices({
                             <FileDown className="mr-1.5 size-4" />
                             Export Excel
                         </Button>
-                        <Button onClick={openCreate}>
-                            <Plus className="mr-1.5 size-4" />
-                            New Invoice
-                        </Button>
+                        {can('create_invoices') && (
+                            <Button onClick={openCreate}>
+                                <Plus className="mr-1.5 size-4" />
+                                New Invoice
+                            </Button>
+                        )}
                     </div>
                 </div>
 

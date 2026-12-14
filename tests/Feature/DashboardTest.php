@@ -13,7 +13,7 @@ test('guests are redirected to the login page', function () {
 });
 
 test('authenticated users can visit the dashboard', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->withPermissions('view_dashboard')->create();
     $this->actingAs($user);
 
     $response = $this->get(route('dashboard'));
@@ -21,7 +21,7 @@ test('authenticated users can visit the dashboard', function () {
 });
 
 test('dashboard revenue and due exclude pending and cancelled challans', function () {
-    $user = User::factory()->create();
+    $user = User::factory()->withPermissions('view_dashboard')->create();
     $party = Party::factory()->create();
     $product = Product::factory()->create(['party_id' => $party->id]);
 

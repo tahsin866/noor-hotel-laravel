@@ -4,69 +4,107 @@ namespace App\Http\Controllers;
 
 use App\Models\Permission;
 use App\Models\Role;
-use Illuminate\Http\JsonResponse;
+use App\Models\User;
+use App\Support\PermissionRegistry;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
 class RoleController extends Controller
 {
-    public function index(): Response
+    public function index(Request $request): Response
     {
+        $actor = $request->user();
+
+        $roles = Role::with('permissions')->withCount('users')->orderBy('id')->get()->map(fn (Role $role): array => [
+            'id' => $role->id,
+            'name' => $role->name,
+            'is_super_admin' => $role->isSuperAdmin(),
+            'can_manage' => ! $role->isSuperAdmin() && $actor->canManageRole($role),
+            'users_count' => (int) $role->getAttribute('users_count'),
+            'permission_ids' => $role->permissions->modelKeys(),
+        ]);
+
         return Inertia::render('roles/Index', [
-            'roles' => Role::with('permissions:id,name')->withCount('users')->orderBy('name')->get(),
-            'permissions' => Permission::orderBy('name')->get(['id', 'name']),
+            'roles' => $roles,
+            'permissionGroups' => PermissionRegistry::grouped(),
         ]);
     }
 
-    public function store(Request $request): JsonResponse|RedirectResponse
+    public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255|alpha_dash|unique:roles,name',
-            'permissions' => 'array',
-            'permissions.*' => 'integer|exists:permissions,id',
-        ]);
+        $validated = $this->validateRole($request);
 
-        $role = Role::create(['name' => $validated['name'], 'guard' => 'web']);
-        $role->permissions()->sync($validated['permissions'] ?? []);
+        DB::transaction(function () use ($validated): void {
+            Role::create(['name' => $validated['name']])
+                ->permissions()
+                ->sync($validated['permissions'] ?? []);
+        });
 
-        return $this->respond($request, 'Role created successfully.', $role->load('permissions:id,name'), 201);
+        return back()->with('success', 'Role created successfully.');
     }
 
-    public function update(Request $request, Role $role): JsonResponse|RedirectResponse
+    public function update(Request $request, Role $role): RedirectResponse
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255|alpha_dash|unique:roles,name,'.$role->id,
-            'permissions' => 'array',
-            'permissions.*' => 'integer|exists:permissions,id',
-        ]);
+        $this->ensureManageable($request->user(), $role);
 
-        if ($role->name === Role::SUPER_ADMIN && $validated['name'] !== Role::SUPER_ADMIN) {
-            return $this->respond($request, 'The super_admin role cannot be renamed.', status: 422);
-        }
+        $validated = $this->validateRole($request, $role);
 
-        $role->update(['name' => $validated['name']]);
+        DB::transaction(function () use ($role, $validated): void {
+            $role->update(['name' => $validated['name']]);
 
-        if (array_key_exists('permissions', $validated)) {
-            $role->permissions()->sync($validated['permissions'] ?? []);
-        }
+            if (array_key_exists('permissions', $validated)) {
+                $role->permissions()->sync($validated['permissions']);
+            }
+        });
 
-        return $this->respond($request, 'Role updated successfully.', $role->load('permissions:id,name'));
+        return back()->with('success', 'Role updated successfully.');
     }
 
-    public function destroy(Request $request, Role $role): JsonResponse|RedirectResponse
+    public function destroy(Request $request, Role $role): RedirectResponse
     {
-        if ($role->name === Role::SUPER_ADMIN) {
-            return $this->respond($request, 'The super_admin role cannot be deleted.', status: 422);
-        }
+        $this->ensureManageable($request->user(), $role);
 
-        if ($request->user()->roles->contains('id', $role->id) && ! $request->user()->isSuperAdmin()) {
-            return $this->respond($request, 'You cannot delete a role you are currently assigned to.', status: 422);
+        if ($role->users()->exists()) {
+            throw ValidationException::withMessages([
+                'role' => 'This role is assigned to users. Move them to another role first.',
+            ]);
         }
 
         $role->delete();
 
-        return $this->respond($request, 'Role deleted successfully.');
+        return back()->with('success', 'Role deleted successfully.');
+    }
+
+    /**
+     * @return array{name: string, permissions?: list<int>}
+     */
+    private function validateRole(Request $request, ?Role $role = null): array
+    {
+        $validated = $request->validate([
+            'name' => ['required', 'string', 'max:255', Rule::unique('roles', 'name')->ignore($role)],
+            'permissions' => ['array'],
+            'permissions.*' => ['integer', 'exists:permissions,id'],
+        ]);
+
+        $permissionNames = Permission::whereKey($validated['permissions'] ?? [])->pluck('name')->all();
+
+        if (! $request->user()->hasAllPermissions($permissionNames)) {
+            throw ValidationException::withMessages([
+                'permissions' => 'You can only grant permissions that you have yourself.',
+            ]);
+        }
+
+        return $validated;
+    }
+
+    private function ensureManageable(User $actor, Role $role): void
+    {
+        abort_if($role->isSuperAdmin(), 403, 'The super admin role cannot be changed.');
+        abort_unless($actor->canManageRole($role), 403, 'You cannot change a role with more access than your own.');
     }
 }

@@ -24,6 +24,7 @@ import ConfirmDeleteDialog from '@/components/shared/confirm-delete-dialog';
 import TablePagination from '@/components/shared/table-pagination';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { usePermissions } from '@/hooks/use-permissions';
 import { apiRequest } from '@/lib/api';
 
 const SOMETHING_WENT_WRONG = 'Something went wrong.';
@@ -41,6 +42,7 @@ export default function Challans({
     products: Product[];
     parties: Party[];
 }) {
+    const { can } = usePermissions();
     const list = useChallanList();
     const form = useChallanForm(products);
 
@@ -284,10 +286,12 @@ export default function Challans({
                             description="Manage delivery challans"
                         />
                     </div>
-                    <Button onClick={openCreate}>
-                        <Plus className="mr-1.5 size-4" />
-                        New Challan
-                    </Button>
+                    {can('create_challans') && (
+                        <Button onClick={openCreate}>
+                            <Plus className="mr-1.5 size-4" />
+                            New Challan
+                        </Button>
+                    )}
                 </div>
 
                 <ChallanFilters

@@ -23,6 +23,7 @@ import ConfirmDeleteDialog from '@/components/shared/confirm-delete-dialog';
 import TablePagination from '@/components/shared/table-pagination';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { usePermissions } from '@/hooks/use-permissions';
 import { apiRequest } from '@/lib/api';
 
 const SOMETHING_WENT_WRONG = 'Something went wrong.';
@@ -34,6 +35,7 @@ export default function PurchaseOrders({
     parties: Party[];
     focusPo?: { id: number; code: string } | null;
 }) {
+    const { can } = usePermissions();
     const list = usePoList(focusPo?.code ?? '');
     const form = usePoForm();
 
@@ -200,10 +202,12 @@ export default function PurchaseOrders({
                             <FileDown className="mr-1.5 size-4" />
                             Export Excel
                         </Button>
-                        <Button onClick={openCreate}>
-                            <Plus className="mr-1.5 size-4" />
-                            New Purchase Order
-                        </Button>
+                        {can('create_products') && (
+                            <Button onClick={openCreate}>
+                                <Plus className="mr-1.5 size-4" />
+                                New Purchase Order
+                            </Button>
+                        )}
                     </div>
                 </div>
 

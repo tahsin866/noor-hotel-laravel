@@ -53,6 +53,8 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { usePermissions } from '@/hooks/use-permissions';
+import { csrfHeaders } from '@/lib/api';
 
 type Party = {
     id: number;
@@ -229,6 +231,7 @@ export default function Party({
     parties: PaginatedData<Party>;
     filters?: Partial<Filters>;
 }) {
+    const { can } = usePermissions();
     const [addOpen, setAddOpen] = useState(false);
     const [editOpen, setEditOpen] = useState(false);
     const [deleteOpen, setDeleteOpen] = useState(false);
@@ -353,6 +356,7 @@ export default function Party({
                 headers: {
                     'Content-Type': 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',
+                    ...csrfHeaders(),
                 },
                 body: JSON.stringify(buildPartyPayload(formData)),
             });
@@ -390,6 +394,7 @@ export default function Party({
                 headers: {
                     'Content-Type': 'application/json',
                     'X-Requested-With': 'XMLHttpRequest',
+                    ...csrfHeaders(),
                 },
                 body: JSON.stringify(buildPartyPayload(formData)),
             });
@@ -421,6 +426,7 @@ export default function Party({
                 method: 'DELETE',
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest',
+                    ...csrfHeaders(),
                 },
             });
 
@@ -655,50 +661,56 @@ export default function Party({
                             Export Excel
                         </Button>
 
-                        <Dialog open={addOpen} onOpenChange={setAddOpen}>
-                            <DialogTrigger asChild>
-                                <Button>
-                                    <Plus className="mr-2 size-4" />
-                                    Add Party
-                                </Button>
-                            </DialogTrigger>
-                            <DialogContent className="max-h-screen overflow-y-auto sm:max-w-2xl">
-                                <DialogHeader>
-                                    <DialogTitle>Add New Party</DialogTitle>
-                                    <DialogDescription>
-                                        Fill in the party details below.
-                                    </DialogDescription>
-                                </DialogHeader>
-                                <form
-                                    onSubmit={handleAdd}
-                                    className="space-y-4"
-                                >
-                                    {renderPartyFormFields({ prefix: 'add-' })}
-                                    <RequirementsEditor
-                                        key={addFormKey}
-                                        initialRequirements={[]}
-                                        errors={errors}
-                                    />
-                                    <DialogFooter>
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            onClick={() => setAddOpen(false)}
-                                        >
-                                            Cancel
-                                        </Button>
-                                        <Button
-                                            type="submit"
-                                            disabled={processing}
-                                        >
-                                            {processing
-                                                ? 'Saving...'
-                                                : 'Save Party'}
-                                        </Button>
-                                    </DialogFooter>
-                                </form>
-                            </DialogContent>
-                        </Dialog>
+                        {can('create_parties') && (
+                            <Dialog open={addOpen} onOpenChange={setAddOpen}>
+                                <DialogTrigger asChild>
+                                    <Button>
+                                        <Plus className="mr-2 size-4" />
+                                        Add Party
+                                    </Button>
+                                </DialogTrigger>
+                                <DialogContent className="max-h-screen overflow-y-auto sm:max-w-2xl">
+                                    <DialogHeader>
+                                        <DialogTitle>Add New Party</DialogTitle>
+                                        <DialogDescription>
+                                            Fill in the party details below.
+                                        </DialogDescription>
+                                    </DialogHeader>
+                                    <form
+                                        onSubmit={handleAdd}
+                                        className="space-y-4"
+                                    >
+                                        {renderPartyFormFields({
+                                            prefix: 'add-',
+                                        })}
+                                        <RequirementsEditor
+                                            key={addFormKey}
+                                            initialRequirements={[]}
+                                            errors={errors}
+                                        />
+                                        <DialogFooter>
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                onClick={() =>
+                                                    setAddOpen(false)
+                                                }
+                                            >
+                                                Cancel
+                                            </Button>
+                                            <Button
+                                                type="submit"
+                                                disabled={processing}
+                                            >
+                                                {processing
+                                                    ? 'Saving...'
+                                                    : 'Save Party'}
+                                            </Button>
+                                        </DialogFooter>
+                                    </form>
+                                </DialogContent>
+                            </Dialog>
+                        )}
                     </div>
                 </div>
 
@@ -1218,27 +1230,35 @@ export default function Party({
                                                                 Print
                                                             </DropdownMenuItem>
                                                             <DropdownMenuSeparator />
-                                                            <DropdownMenuItem
-                                                                onClick={() =>
-                                                                    openEdit(
-                                                                        party,
-                                                                    )
-                                                                }
-                                                            >
-                                                                <Pencil className="size-4" />
-                                                                Edit
-                                                            </DropdownMenuItem>
-                                                            <DropdownMenuItem
-                                                                variant="destructive"
-                                                                onClick={() =>
-                                                                    openDelete(
-                                                                        party,
-                                                                    )
-                                                                }
-                                                            >
-                                                                <Trash2 className="size-4" />
-                                                                Delete
-                                                            </DropdownMenuItem>
+                                                            {can(
+                                                                'update_parties',
+                                                            ) && (
+                                                                <DropdownMenuItem
+                                                                    onClick={() =>
+                                                                        openEdit(
+                                                                            party,
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <Pencil className="size-4" />
+                                                                    Edit
+                                                                </DropdownMenuItem>
+                                                            )}
+                                                            {can(
+                                                                'delete_parties',
+                                                            ) && (
+                                                                <DropdownMenuItem
+                                                                    variant="destructive"
+                                                                    onClick={() =>
+                                                                        openDelete(
+                                                                            party,
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <Trash2 className="size-4" />
+                                                                    Delete
+                                                                </DropdownMenuItem>
+                                                            )}
                                                         </DropdownMenuContent>
                                                     </DropdownMenu>
                                                 </td>

@@ -14,6 +14,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/components/ui/dialog';
+import { usePermissions } from '@/hooks/use-permissions';
 import { formatDate } from '@/lib/format';
 
 const fieldLabelClass =
@@ -58,6 +59,7 @@ function InvoiceDetails({
     invoice: Invoice;
     onPrint: (invoice: Invoice) => void;
 }) {
+    const { can } = usePermissions();
     const items = (invoice.items || []).filter((item) => item.quantity > 0);
 
     return (
@@ -239,13 +241,15 @@ function InvoiceDetails({
                 </div>
             </div>
             <div className="flex justify-end">
-                <Button
-                    onClick={() => onPrint(invoice)}
-                    className="bg-purple-500 hover:bg-purple-600"
-                >
-                    <Printer className="mr-1.5 size-4" />
-                    Print Invoice
-                </Button>
+                {can('print_invoices') && (
+                    <Button
+                        onClick={() => onPrint(invoice)}
+                        className="bg-purple-500 hover:bg-purple-600"
+                    >
+                        <Printer className="mr-1.5 size-4" />
+                        Print Invoice
+                    </Button>
+                )}
             </div>
         </div>
     );

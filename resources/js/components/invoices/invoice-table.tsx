@@ -23,6 +23,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { usePermissions } from '@/hooks/use-permissions';
 import { formatDate } from '@/lib/format';
 import { po as purchaseOrdersPage } from '@/routes';
 
@@ -50,6 +51,7 @@ export default function InvoiceTable({
     onPrint,
     onDelete,
 }: InvoiceTableProps) {
+    const { can } = usePermissions();
     const allSelected =
         selectedIds.length > 0 && selectedIds.length === invoices.length;
 
@@ -208,34 +210,42 @@ export default function InvoiceTable({
                                                         <Eye className="mr-2 size-3.5" />
                                                         View
                                                     </DropdownMenuItem>
-                                                    <DropdownMenuItem
-                                                        onClick={() =>
-                                                            onEdit(invoice)
-                                                        }
-                                                        className="text-xs"
-                                                    >
-                                                        <Pencil className="mr-2 size-3.5" />
-                                                        Edit
-                                                    </DropdownMenuItem>
-                                                    <DropdownMenuItem
-                                                        onClick={() =>
-                                                            onPrint(invoice)
-                                                        }
-                                                        className="text-xs"
-                                                    >
-                                                        <Printer className="mr-2 size-3.5" />
-                                                        Print
-                                                    </DropdownMenuItem>
+                                                    {can('update_invoices') && (
+                                                        <DropdownMenuItem
+                                                            onClick={() =>
+                                                                onEdit(invoice)
+                                                            }
+                                                            className="text-xs"
+                                                        >
+                                                            <Pencil className="mr-2 size-3.5" />
+                                                            Edit
+                                                        </DropdownMenuItem>
+                                                    )}
+                                                    {can('print_invoices') && (
+                                                        <DropdownMenuItem
+                                                            onClick={() =>
+                                                                onPrint(invoice)
+                                                            }
+                                                            className="text-xs"
+                                                        >
+                                                            <Printer className="mr-2 size-3.5" />
+                                                            Print
+                                                        </DropdownMenuItem>
+                                                    )}
                                                     <DropdownMenuSeparator />
-                                                    <DropdownMenuItem
-                                                        onClick={() =>
-                                                            onDelete(invoice)
-                                                        }
-                                                        className="text-xs text-red-600 focus:text-red-600"
-                                                    >
-                                                        <Trash2 className="mr-2 size-3.5" />
-                                                        Delete
-                                                    </DropdownMenuItem>
+                                                    {can('delete_invoices') && (
+                                                        <DropdownMenuItem
+                                                            onClick={() =>
+                                                                onDelete(
+                                                                    invoice,
+                                                                )
+                                                            }
+                                                            className="text-xs text-red-600 focus:text-red-600"
+                                                        >
+                                                            <Trash2 className="mr-2 size-3.5" />
+                                                            Delete
+                                                        </DropdownMenuItem>
+                                                    )}
                                                 </DropdownMenuContent>
                                             </DropdownMenu>
                                         </div>
@@ -251,24 +261,34 @@ export default function InvoiceTable({
 }
 
 function SystemPoLinks({ invoice }: { invoice: Invoice }) {
+    const { can } = usePermissions();
+
     if (!invoice.system_pos || invoice.system_pos.length === 0) {
         return <span className="text-muted-foreground">—</span>;
     }
 
     return (
         <div className="flex flex-wrap gap-x-2 gap-y-0.5">
-            {invoice.system_pos.map((systemPo) => (
-                <Link
-                    key={systemPo.id}
-                    href={
-                        purchaseOrdersPage({ query: { po: systemPo.id } }).url
-                    }
-                    className="font-mono font-medium text-primary underline-offset-2 hover:underline"
-                    title={`Open ${systemPo.code}`}
-                >
-                    {systemPo.code}
-                </Link>
-            ))}
+            {!can('view_products') &&
+                invoice.system_pos.map(({ id, code }) => (
+                    <span key={id} className="font-mono">
+                        {code}
+                    </span>
+                ))}
+            {can('view_products') &&
+                invoice.system_pos.map((systemPo) => (
+                    <Link
+                        key={systemPo.id}
+                        href={
+                            purchaseOrdersPage({ query: { po: systemPo.id } })
+                                .url
+                        }
+                        className="font-mono font-medium text-primary underline-offset-2 hover:underline"
+                        title={`Open ${systemPo.code}`}
+                    >
+                        {systemPo.code}
+                    </Link>
+                ))}
         </div>
     );
 }

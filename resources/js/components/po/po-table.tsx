@@ -24,6 +24,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { usePermissions } from '@/hooks/use-permissions';
 import { invoices as invoicesPage } from '@/routes';
 
 const headClass =
@@ -78,6 +79,7 @@ function PoRow({
     now: number;
     actions: PoRowActions;
 }) {
+    const { can } = usePermissions();
     const ordered = product.total_ordered || 0;
     const delivered = product.total_delivered || 0;
     const remaining =
@@ -168,20 +170,27 @@ function PoRow({
             <td className="px-4 py-3 text-xs">
                 {product.invoices && product.invoices.length > 0 ? (
                     <div className="flex flex-col gap-0.5">
-                        {product.invoices.map((invoice) => (
-                            <Link
-                                key={invoice.id}
-                                href={
-                                    invoicesPage({
-                                        query: { invoice: invoice.id },
-                                    }).url
-                                }
-                                className="font-mono font-medium whitespace-nowrap text-primary underline-offset-2 hover:underline"
-                                title={`Open ${invoice.invoice_number}`}
-                            >
-                                {invoice.invoice_number}
-                            </Link>
-                        ))}
+                        {!can('view_invoices') &&
+                            product.invoices.map((invoice) => (
+                                <span key={invoice.id} className="font-mono">
+                                    {invoice.invoice_number}
+                                </span>
+                            ))}
+                        {can('view_invoices') &&
+                            product.invoices.map((invoice) => (
+                                <Link
+                                    key={invoice.id}
+                                    href={
+                                        invoicesPage({
+                                            query: { invoice: invoice.id },
+                                        }).url
+                                    }
+                                    className="font-mono font-medium whitespace-nowrap text-primary underline-offset-2 hover:underline"
+                                    title={`Open ${invoice.invoice_number}`}
+                                >
+                                    {invoice.invoice_number}
+                                </Link>
+                            ))}
                     </div>
                 ) : (
                     emptyCell
@@ -215,6 +224,8 @@ function PoRowMenu({
     product: Product;
     actions: PoRowActions;
 }) {
+    const { can } = usePermissions();
+
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -231,10 +242,12 @@ function PoRowMenu({
                     <Eye className="size-3.5" />
                     View Details
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={() => actions.onEdit(product)}>
-                    <Pencil className="size-3.5" />
-                    Edit
-                </DropdownMenuItem>
+                {can('update_products') && (
+                    <DropdownMenuItem onClick={() => actions.onEdit(product)}>
+                        <Pencil className="size-3.5" />
+                        Edit
+                    </DropdownMenuItem>
+                )}
                 <DropdownMenuItem onClick={() => actions.onPrint(product)}>
                     <Printer className="size-3.5" />
                     Print PO
@@ -243,12 +256,14 @@ function PoRowMenu({
                     <Mail className="size-3.5" />
                     Email
                 </DropdownMenuItem>
-                <DropdownMenuItem
-                    onClick={() => actions.onCreateChallan(product)}
-                >
-                    <Truck className="size-3.5" />
-                    Create Challan
-                </DropdownMenuItem>
+                {can('create_challans') && (
+                    <DropdownMenuItem
+                        onClick={() => actions.onCreateChallan(product)}
+                    >
+                        <Truck className="size-3.5" />
+                        Create Challan
+                    </DropdownMenuItem>
+                )}
                 <DropdownMenuItem
                     onClick={() => actions.onSummaryChallans(product)}
                 >
@@ -256,13 +271,15 @@ function PoRowMenu({
                     Summary Challans
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem
-                    variant="destructive"
-                    onClick={() => actions.onDelete(product)}
-                >
-                    <Trash2 className="size-3.5" />
-                    Delete
-                </DropdownMenuItem>
+                {can('delete_products') && (
+                    <DropdownMenuItem
+                        variant="destructive"
+                        onClick={() => actions.onDelete(product)}
+                    >
+                        <Trash2 className="size-3.5" />
+                        Delete
+                    </DropdownMenuItem>
+                )}
             </DropdownMenuContent>
         </DropdownMenu>
     );

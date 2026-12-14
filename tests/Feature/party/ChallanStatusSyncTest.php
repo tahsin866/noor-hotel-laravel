@@ -3,10 +3,8 @@
 use App\Models\Challan;
 use App\Models\ChallanItem;
 use App\Models\Party;
-use App\Models\Permission;
 use App\Models\Product;
 use App\Models\ProductMeal;
-use App\Models\Role;
 use App\Models\User;
 
 function createChallanSyncProduct(int $quantity = 100): Product
@@ -64,13 +62,7 @@ function createChallanSyncProduct(int $quantity = 100): Product
 
 function actingAsChallanSyncUser($test): void
 {
-    $permission = Permission::firstOrCreate(['name' => 'manage_challans']);
-    $role = Role::firstOrCreate(['name' => 'test_challan_sync']);
-    $role->permissions()->syncWithoutDetaching([$permission->id]);
-    $user = User::factory()->create();
-    $user->roles()->syncWithoutDetaching([$role->id]);
-
-    $test->actingAs($user);
+    $test->actingAs(User::factory()->withPermissions('view_challans', 'create_challans', 'update_challans', 'dispatch_challans')->create());
 }
 
 test('returning delivered challan to pending decrements delivered_quantity', function () {
