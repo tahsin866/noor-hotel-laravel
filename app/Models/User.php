@@ -84,6 +84,11 @@ class User extends Authenticatable implements PasskeyUser
             ->all());
     }
 
+    public function hasRole(string ...$roles): bool
+    {
+        return $this->roles->whereIn('name', $roles)->isNotEmpty();
+    }
+
     public function hasAnyPermission(string ...$permissions): bool
     {
         return $this->isSuperAdmin() || array_intersect($permissions, $this->permissionNames()) !== [];

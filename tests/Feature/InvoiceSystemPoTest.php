@@ -76,7 +76,7 @@ test('opening the PO page from a system PO link focuses that PO', function () {
     $permission = Permission::firstOrCreate(['name' => 'view_products']);
     $role = Role::firstOrCreate(['name' => 'test_po_viewer']);
     $role->permissions()->syncWithoutDetaching([$permission->id]);
-    $user = User::factory()->create();
+    $user = $this->superAdmin();
     $user->roles()->syncWithoutDetaching([$role->id]);
 
     $po = Product::factory()->create(['code' => 'PO-0297']);
@@ -130,7 +130,7 @@ test('opening the invoices page from a PO invoice link focuses that invoice', fu
     $permission = Permission::firstOrCreate(['name' => 'view_invoices']);
     $role = Role::firstOrCreate(['name' => 'test_invoice_viewer']);
     $role->permissions()->syncWithoutDetaching([$permission->id]);
-    $user = User::factory()->create();
+    $user = $this->superAdmin();
     $user->roles()->syncWithoutDetaching([$role->id]);
 
     $invoice = Invoice::factory()->create();
